@@ -354,6 +354,8 @@ body{margin:0}img{max-width:100%}[hidden]{display:none!important}
 <script>
 (function(){
 'use strict';
+/* append() ignores empty values instead of printing "null" */
+(function(){var ap=Element.prototype.append;Element.prototype.append=function(){var a=[];for(var i=0;i<arguments.length;i++){var x=arguments[i];if(x!=null&&x!==false&&x!=='')a.push(x);}return ap.apply(this,a);};})();
 /* PASTE YOUR FIREBASE WEB APP CONFIG HERE (Firebase console > Project settings > Your apps > Web app) */
 var FIREBASE_CONFIG={
   apiKey:'AIzaSyCP90DdAhEarvxpyHdQN3LhgRblXHhvaAU',
@@ -441,7 +443,8 @@ function bar(label,val,max,cls,shown){
 function dueWords(){var t=today();return S.words.filter(function(w){return !w.mastered&&(w.due||t)<=t;});}
 var WEAK_CAP=30;
 function revisedToday(){var t=today();return S.words.filter(function(w){return w.last===t;}).length;}
-function todayWeak(){var left=Math.max(0,WEAK_CAP-revisedToday());return dueWords().sort(function(a,b){return (a.due||'')<(b.due||'')?-1:((a.due||'')>(b.due||'')?1:((b.misses||0)-(a.misses||0)));}).slice(0,left);}
+function todayWeak(){var cap=planCfg().weakCap,list=dueWords().sort(function(a,b){return ((b.misses||0)-(a.misses||0))||((a.due||'')<(b.due||'')?-1:((a.due||'')>(b.due||'')?1:0));});
+  if(cap>0)list=list.slice(0,Math.max(0,cap-vsOf(dToday(),'w').a));return list;}
 /* end-of-module quiz rotation */
 /* ---------- ETS practice sections, photo missed questions, likely score ---------- */
 var LETTERS='ABCDEFGHI';
@@ -558,7 +561,8 @@ function redoDue(d){return d.redoDue||addDays(d.date||today(),REDO_GAP);}
 function redoList(){var t=today(),out=[];
   S.quant.forEach(function(d){if(d.kind==='miss'&&!d.redoDone&&redoDue(d)<=t)out.push({d:d,col:'quant'});});
   S.verbal.forEach(function(d){if(d.kind==='miss'&&!d.redoDone&&redoDue(d)<=t)out.push({d:d,col:'verbal'});});
-  out.sort(function(a,b){var x=redoDue(a.d),y=redoDue(b.d);return x<y?-1:(x>y?1:0);});return out;}
+  function sc(o){return daysAgo(redoDue(o.d))+3*(o.d.redoMisses||0);}
+  out.sort(function(a,b){return sc(b)-sc(a)||(redoDue(a.d)<redoDue(b.d)?-1:1);});return out;}
 function redoPending(){var n=0;S.quant.concat(S.verbal).forEach(function(d){if(d.kind==='miss'&&!d.redoDone)n++;});return n;}
 function redoAnswer(it,ok){var d=it.d,s=d.redoStreak||0,u;
   if(ok){s++;u=s>=2?{redoStreak:s,redoDone:true,redoLast:today()}:{redoStreak:s,redoDue:addDays(today(),REDO_GAP),redoLast:today()};}
@@ -1047,7 +1051,8 @@ function qdSubmit(){
   d.questions.forEach(function(q,i){if(r.idx.indexOf(i)<0)return;var ok=qdIsRight(q,r.ans[i]);if(ok)nc++;var t=bt[q.topic]||[0,0];bt[q.topic]=[t[0]+(ok?1:0),t[1]+1];});
   var answers={};Object.keys(r.ans).forEach(function(k){answers[k]=r.ans[k].map(function(x){return String(x);});});
   var doc={kind:'qdrill',did:d.id,day:d.day,date:today(),part:r.part||null,correct:nc,total:r.idx.length,byTopic:bt,answers:answers,secs:r.secs};
-  if(d.qb){doc.qids=r.idx.map(function(i){return d.questions[i].id;});doc.title=d.title;}
+  if(d.qb){doc.qids=r.idx.map(function(i){return d.questions[i].id;});doc.title=d.title;doc.ts=Date.now();doc.qres={};r.idx.forEach(function(i){if(d.questions[i].id)doc.qres[d.questions[i].id]=qdIsRight(d.questions[i],r.ans[i]);});}
+  if(d.sectNo)doc.sectNo=d.sectNo;
   var FM={qc:'Quantitative Comparison',mc:'Multiple choice',ma:'Select all that apply',ne:'Numeric entry'};
   d.questions.forEach(function(q,qi){if(r.idx.indexOf(qi)<0||qdIsRight(q,r.ans[qi]))return;var a=r.ans[qi]||[],stem=q.kind==='qc'?((q.info?q.info+'\n':'')+'Quantity A: '+q.a+'\nQuantity B: '+q.b):q.stem;
     var opts=q.kind==='qc'?QC_OPTS.slice():(q.kind==='ne'?[]:q.opts.slice()),mine=q.kind==='ne'?(a[0]||''):a.map(function(i){return LETTERS[i];}).sort().join(',');
@@ -1082,7 +1087,7 @@ function renderQD(){
     if(r.idx.indexOf(qi)<0)return;
     var a=r.ans[qi]||[],ok=r.done&&qdIsRight(q,a),card=el('div',{class:'item'});
     var label={qc:'Quantitative Comparison',mc:'Multiple choice',ma:'Select all that apply',ne:'Numeric entry'}[q.kind];
-    card.append(el('div',{class:'head'},el('span',{class:'muted small',text:'Question '+(qi+1)+' of '+d.questions.length+' · '+label+(r.done?' · '+q.topic:'')}),r.done?el('span',{class:'chip '+(ok?'good':'bad'),text:ok?'Correct':'Incorrect'}):null));
+    card.append(el('div',{class:'head'},el('span',{class:'muted small',text:'Question '+(qi+1)+' of '+d.questions.length+' · '+label+(q.orig?' · original practice, not ETS':(q.imported?' · imported from your material':''))+(r.done?' · '+q.topic:'')}),r.done?el('span',{class:'chip '+(ok?'good':'bad'),text:ok?'Correct':'Incorrect'}):null));
     if(q.data)card.append(qdTable(q.data));
     if(q.kind==='qc'){
       if(q.info)card.append(el('p',{class:'qinfo',text:q.info}));
@@ -1180,6 +1185,34 @@ function otcCard(){
     el('p',{class:'note',style:'margin:0',text:'Difficulty adapts to your last 20 answers: under 60% gives easier questions, 80% or more gives harder ones. Unseen questions come first, then ones you got wrong.'}));
   return c;}
 function rcPerf(){var L=rcLogs().slice().sort(function(a,b){return (a.date||'')<(b.date||'')?1:-1;}).slice(0,5),c=0,t=0;L.forEach(function(a){c+=a.correct||0;t+=a.total||0;});return {n:t,acc:t?Math.round(c/t*100):null};}
+
+/* ---------- in-app practice sections (Verbal: TC + SE + one passage; Quant: mixed) ---------- */
+var SEC_N=[12,15];
+function poolSeen(logs){var res={};logs.forEach(function(v){if(!v.qres)return;Object.keys(v.qres).forEach(function(id){(res[id]=res[id]||[]).push({d:v.date||'',ts:v.ts||0,ok:v.qres[id]});});});Object.keys(res).forEach(function(id){res[id].sort(function(a,b){return a.d<b.d?-1:(a.d>b.d?1:a.ts-b.ts);});});return res;}
+function pickPool(L,n,res,lv){var fresh=L.filter(function(q){return !res[q.id];}),wrong=L.filter(function(q){var h=res[q.id];return h&&!h[h.length-1].ok;}),old=L.filter(function(q){var h=res[q.id];return h&&h[h.length-1].ok;}).sort(function(a,b){return res[a.id][res[a.id].length-1].d<res[b.id][res[b.id].length-1].d?-1:1;});
+  function byLv(a){return lv?a.slice().sort(function(x,y){return Math.abs((x.level||2)-lv)-Math.abs((y.level||2)-lv)||Math.random()-0.5;}):shuffle(a);}
+  var out=byLv(fresh).slice(0,n);if(out.length<n)out=out.concat(byLv(wrong).slice(0,n-out.length));if(out.length<n)out=out.concat(old.slice(0,n-out.length));return out;}
+function vPool(){var out=(S.otc||[]).slice();(S.drills||[]).forEach(function(d){d.questions.forEach(function(q,i){out.push(Object.assign({},q,{id:d.id+'#'+(i+1),orig:true,level:q.kind==='tc3'?3:(q.kind==='tc1'?1:2),ref:'Original practice (not ETS) · drill '+d.day+' Q'+(i+1)}));});});
+  qbItems('verbal').forEach(function(q){out.push(Object.assign({},q,{imported:true}));});return out;}
+function qPool(){var out=[];(S.qdrills||[]).forEach(function(d){d.questions.forEach(function(q,i){out.push(Object.assign({},q,{id:d.id+'#'+(i+1),orig:true,ref:'Original practice (not ETS) · drill '+d.day+' Q'+(i+1)}));});});
+  qbItems('quant').forEach(function(q){out.push(Object.assign({},q,{imported:true}));});return out;}
+function secLogs(sec,d){return (sec==='V'?tcLogs():qdLogs()).filter(function(v){return v.sectNo&&v.date===d;});}
+function secStatus(sec){var t=today(),st={1:null,2:null},ets=sects(sec).filter(function(x){return x.date===t;});
+  if(sec==='Q')secLogs('Q',t).forEach(function(v){st[v.sectNo]={c:v.correct,t:v.total,app:true};});
+  else{var tcp=secLogs('V',t),rcp=rcLogs().filter(function(a){return a.date===t&&a.sectNo;});[1,2].forEach(function(k){var a=tcp.filter(function(v){return v.sectNo===k;})[0],b=rcp.filter(function(v){return v.sectNo===k;})[0];if(a&&b)st[k]={c:a.correct+b.correct,t:a.total+b.total,app:true};else if(a||b)st[k]={partial:true,part:a?'tc':'rc',c:(a||b).correct,t:(a||b).total};});}
+  ets.forEach(function(x){var q=sectScore(x),k=!st[1]||st[1].partial?1:(!st[2]||st[2].partial?2:0);if(k)st[k]={c:q.c,t:q.t,ets:true,label:x.label};});
+  return st;}
+function startSection(sec,no){var n=SEC_N[no-1];
+  if(sec==='Q'){var qs=pickPool(qPool(),n,poolSeen(qdLogs()),0);if(!qs.length){toast('No Quant questions loaded.');return;}
+    qdStart({id:'qs'+no+'-'+Date.now(),day:'set',title:'Quant section '+no+' ('+qs.length+' questions)',questions:qs,qb:true,sectNo:no},null);return;}
+  var st=secStatus('V')[no];
+  var p=rcNextPassage();if(st&&st.partial&&st.part==='tc'&&S.vsecP&&S.vsecP[no]){var pid=S.vsecP[no];p=S.passages.filter(function(x){return x.id===pid;})[0]||p;startSectionRC(no,p);return;}
+  var k=n-(p?p.questions.length:0),rc=otcRecent(20),lv=adaptLevel(rc.acc,rc.n),pool=vPool(),res=poolSeen(tcLogs());
+  var se=pickPool(pool.filter(function(q){return q.kind==='se';}),Math.round(k*0.4),res,0),tc=pickPool(pool.filter(function(q){return q.kind!=='se';}),k-Math.round(k*0.4),res,lv);
+  var qs=shuffle(tc).concat(shuffle(se));S.vsecP=S.vsecP||{};if(p)S.vsecP[no]=p.id;
+  tcStart({id:'vs'+no+'-'+Date.now(),day:'set',title:'Verbal section '+no+' · part 1 of '+(p?2:1)+': text completion & sentence equivalence ('+qs.length+')',questions:qs,qb:true,orig:true,sectNo:no,nextPid:p?p.id:null},null);}
+function startSectionRC(no,p){if(!p){toast('No passage available.');return;}rcStart(p);S.rc.sectNo=no;render();}
+function secLine(sec,st){return [1,2].map(function(k){var x=st[k];return 'Section '+k+' ('+SEC_N[k-1]+' Qs): '+(!x?'not started':(x.partial?(sec==='V'?(x.part==='tc'?'TC/SE done, passage left':'passage done, TC/SE left'):'in progress'):x.c+'/'+x.t+(x.ets?' (ETS, logged)':'')));}).join(' · ');}
 /* ---------- TC/SC drills ---------- */
 var TC_REASONS=['Missed a clue word','Vocabulary gap','Wrong sentence logic','Overthought it','Two-blank mismatch','Careless slip'];
 var ROMAN=['i','ii','iii'];
@@ -1211,7 +1244,8 @@ function tcSubmit(){
   var answers={};Object.keys(r.ans).forEach(function(k){answers[k]=r.ans[k].map(function(x){return x==null?-1:x;});});
   var doc={kind:'drill',did:d.id,day:d.day,date:today(),type:d.qb?d.title:('Drill '+d.day+(r.part?' (part '+(r.part==='a'?1:2)+')':'')),part:r.part||null,correct:nc,total:r.idx.length,byType:bt,answers:answers,secs:r.secs};
   if(d.qb)doc.qids=r.idx.map(function(i){return d.questions[i].id;});
-  if(d.orig){doc.orig=true;doc.ts=Date.now();doc.qres={};r.idx.forEach(function(i){doc.qres[d.questions[i].id]=tcIsRight(d.questions[i],r.ans[i]);});}
+  if(d.qb){doc.orig=!!d.orig;doc.ts=Date.now();doc.qres={};r.idx.forEach(function(i){if(d.questions[i].id)doc.qres[d.questions[i].id]=tcIsRight(d.questions[i],r.ans[i]);});}
+  if(d.sectNo){doc.sectNo=d.sectNo;doc.nextPid=d.nextPid||null;}
   d.questions.forEach(function(q,qi){if(r.idx.indexOf(qi)<0||tcIsRight(q,r.ans[qi]))return;var a=r.ans[qi]||[];
     var mine=q.kind==='se'?a.map(function(i){return q.blanks[0][i];}).join(', '):q.blanks.map(function(o,bi){return a[bi]!=null?o[a[bi]]:'(blank)';}).join(', ');
     var right=q.kind==='se'?q.ans.map(function(i){return q.blanks[0][i];}).join(', '):q.blanks.map(function(o,bi){return o[q.ans[bi]];}).join(', ');
@@ -1244,7 +1278,7 @@ function renderTC(){
   d.questions.forEach(function(q,qi){
     if(r.idx.indexOf(qi)<0)return;
     var a=r.ans[qi]||[],ok=r.done&&tcIsRight(q,a),card=el('div',{class:'item'});
-    card.append(el('div',{class:'head'},el('span',{class:'muted small',text:'Question '+(qi+1)+' of '+d.questions.length+' · '+q.type+(q.orig?' \u00b7 original practice, not ETS':'')}),r.done?el('span',{class:'chip '+(ok?'good':'bad'),text:ok?'Correct':'Incorrect'}):null));
+    card.append(el('div',{class:'head'},el('span',{class:'muted small',text:'Question '+(qi+1)+' of '+d.questions.length+' · '+q.type+(q.orig?' \u00b7 original practice, not ETS':(q.imported||d.qb&&!d.orig?' \u00b7 imported from your material':''))}),r.done?el('span',{class:'chip '+(ok?'good':'bad'),text:ok?'Correct':'Incorrect'}):null));
     if(q.kind==='se')card.append(el('p',{class:'muted small',style:'margin:0',text:'Select the two answers that complete the sentence and give it the same meaning.'}));
     card.append(tcSentence(q,a,r.done&&q.kind!=='se'));
     q.blanks.forEach(function(opts,bi){
@@ -1280,11 +1314,12 @@ function renderTC(){
     words.forEach(function(b){var inW=S.words.some(function(w){return (w.word||'').toLowerCase()===b.w;});chips.append(el('button',{type:'button','aria-pressed':inW?'true':'false',title:b.m||'',onclick:function(){addWord(b.w,b.m||'','','',b.src||'').then(function(ok2){if(ok2)toast(b.w+' added to your weak bucket');});}},b.w+(inW?' ✓':' +')));});
     foot=el('div',{class:'list'},el('div',{class:'row',style:'align-items:baseline'},el('span',{class:'big',text:nc+'/'+r.idx.length}),el('span',{class:'muted small',text:r.secs?('Time: '+fmtTime(r.secs)):''})),
       words.length?el('div',{class:'list'},el('h3',{text:'Words in this drill'}),el('p',{class:'muted small',style:'margin:0',text:'Tap any word you did not know to add it to your weak bucket.'}),chips):null,
-      el('div',null,el('button',{class:'btn',type:'button',onclick:function(){S.tc=null;render();window.scrollTo(0,0);}},'Done')));
+      d.sectNo&&d.nextPid?el('div',{class:'tip'},el('p',{style:'margin:0 0 6px',text:'Part 2 of Verbal section '+d.sectNo+': one reading passage.'}),el('button',{class:'btn',type:'button',onclick:function(){var p=S.passages.filter(function(x){return x.id===d.nextPid;})[0];S.tc=null;startSectionRC(d.sectNo,p);window.scrollTo(0,0);}},'Continue to the passage')):null,
+      el('div',null,el('button',{class:'btn'+(d.sectNo&&d.nextPid?' ghost':''),type:'button',onclick:function(){S.tc=null;render();window.scrollTo(0,0);}},'Done')));
   }
   box.append(el('div',{class:'card'},el('div',{class:'row',style:'justify-content:space-between;align-items:center'},el('span',{class:'muted small',text:'Drill '+d.day}),r.done?el('span',{class:'chip',text:'Review'}):el('span',{class:'chip',id:'tcTimer',text:fmtTime(Math.floor((Date.now()-r.t0)/1000))})),el('h2',{text:d.title}),qs,foot));
 }
-function loadDrills(){fetch('drills.json').then(function(r){return r.ok?r.json():[];}).then(function(list){S.drills=Array.isArray(list)?list.sort(function(a,b){return a.day-b.day;}):[];schedule();}).catch(function(){});}
+function loadDrills(){fetch('drills.json').then(function(r){return r.ok?r.json():[];}).then(function(list){S.drills=Array.isArray(list)?list.sort(function(a,b){return a.day-b.day;}):[];S.drills.forEach(function(d){d.questions.forEach(function(q,i){if(!q.id)q.id=d.id+'#'+(i+1);});});schedule();}).catch(function(){});}
 
 /* ---------- reading practice ---------- */
 var RC_TIPS={
@@ -1339,7 +1374,7 @@ function rcSubmit(){
     var opts=sel?[]:q.options.map(function(o){return o.t;}),mine=sel?a.map(function(k){return sents[k]||'';}).join(' / '):a.map(function(k){return LETTERS[k];}).sort().join(','),right=sel?q.answer.map(function(k){return sents[k];}).join(' / '):q.answer.map(function(k){return LETTERS[k];}).join(', ');
     save('verbal','m'+Date.now()+'_rc'+i,{kind:'miss',date:today(),type:'RC',rcType:q.type,orig:!!p.orig,qid:p.id+'#'+(i+1),ref:(p.orig?'Original practice passage (not ETS)':'Practice passage '+p.day)+' \u00b7 '+p.title+' \u00b7 Q'+(i+1),
       q:'['+p.title+'] '+q.prompt,opts:opts,ans:sel?[]:q.answer.map(function(k){return LETTERS[k];}),right:right,mine:mine||'(no answer)',cat:'',reason:'',why:'',fix:q.explain||'',auto:true});});
-  var doc={kind:'rc',pid:p.id,day:p.day,date:today(),title:p.title,orig:!!p.orig,level:p.level,source:'GRE practice · '+p.level+' · '+p.topic,score:Math.round(nc/p.questions.length*20)/2,correct:nc,total:p.questions.length,secs:r.secs,answers:answers,byType:byType,feedback:missed.length?'Missed: '+missed.join(', '):'All correct'};
+  var doc={kind:'rc',pid:p.id,day:p.day,date:today(),title:p.title,orig:!!p.orig,level:p.level,sectNo:r.sectNo||null,source:'GRE practice · '+p.level+' · '+p.topic,score:Math.round(nc/p.questions.length*20)/2,correct:nc,total:p.questions.length,secs:r.secs,answers:answers,byType:byType,feedback:missed.length?'Missed: '+missed.join(', '):'All correct'};
   renderRC();window.scrollTo(0,0);
   save('articles',null,doc).then(function(ok){
     if(!ok)return;toast('Score saved: '+nc+'/'+p.questions.length);
@@ -1450,15 +1485,16 @@ function catOfTopic(t){if(!t)return 'Arithmetic';if(QCAT10.indexOf(t)>=0)return 
   if(/data|graph|chart|table/.test(l))return 'Data Interpretation';if(/stat|mean|median|deviat|quartile|percentile|average/.test(l))return 'Statistics';
   if(/triang|circle|polygon|angle|area|volume|geometr|cylinder|square|rectang/.test(l))return 'Geometry';if(/word|rate|work|mixture|interest|profit|age/.test(l))return 'Word Problems';
   if(/number|prime|divis|remainder|integer|factor|odd|even|digit/.test(l))return 'Number Properties';if(/equation|algebra|quadratic|inequal|function|absolute/.test(l))return 'Algebra';return 'Arithmetic';}
-var PLAN_ACTS=[['vm','Master vocabulary'],['vp','Synonym pairs'],['vw','Weak & due word revision'],['vn','Pending vocabulary'],['tc','Verbal: text completion practice'],['rc','Verbal: reading passages'],['f','Quant formulas & rules'],['qc','Quant concept revision'],['x','Verbal: 2 ETS-style sections'],['y','Quant: 2 ETS-style sections'],['r','Mistake review & reattempts']];
+var PLAN_ACTS=[['vm','Master vocabulary'],['vp','GRE synonym pairs'],['vx','Words in context'],['vc','Confusing words'],['vw','Weak word revision'],['vn','Pending vocabulary'],['f','Quant formulas & rules'],['qc','Quant concept revision'],['y','Quant practice: 2 sections'],['x','Verbal practice: 2 sections'],['r','Mistake review & reattempts']];
+var PLAN_OLD=[['x','Verbal: 2 ETS-style sections'],['y','Quant: 2 ETS-style sections'],['r','Mistake review & reattempts']];
 DAILY=PLAN_ACTS;
 function nz(v,d){v=parseInt(v,10);return isNaN(v)?d:v;}
-function planCfg(){var p=S.meta.plan||{};return {start:p.start||'2026-12-02',days:Math.max(5,nz(p.days,30)),exam:p.exam||'2027-01-05',master:nz(p.master,100),pair:nz(p.pair,15),pend:nz(p.pend,10),weakCap:nz(p.weakCap,30),revCap:nz(p.revCap,60),formula:nz(p.formula,15),concepts:nz(p.concepts,1),tcN:nz(p.tcN,10),rcN:nz(p.rcN,1),taper:p.taper!==false};}
+function planCfg(){var p=S.meta.plan||{};return {start:p.start||'2026-12-02',days:Math.max(5,nz(p.days,30)),exam:p.exam||'2027-01-05',master:nz(p.master,100),pair:nz(p.pair,15),ctxN:nz(p.ctxN,20),confN:nz(p.confN,10),pend:nz(p.pend,10),weakCap:nz(p.weakCap,0),formula:nz(p.formula,15),concepts:nz(p.concepts,1),mistakesN:nz(p.mistakesN,25),revCap:nz(p.revCap,60),taper:p.taper!==false};}
 function dBetween(a,b){var x=a.split('-'),y=b.split('-');return Math.round((new Date(+y[0],+y[1]-1,+y[2])-new Date(+x[0],+x[1]-1,+x[2]))/864e5);}
 function dayNo(d){return dBetween(planCfg().start,d||today())+1;}
 function phaseOf(n){var D=planCfg().days;if(n<1)return 'Before the plan';if(n>D)return 'After the plan';if(n>D-5)return 'Final review';if(n>D-10)return 'Consolidate';return 'Build';}
 function targetsFor(d){var P=planCfg(),n=dayNo(d||today()),D=P.days,f=1;if(P.taper&&n>=1&&n<=D){if(n>D-5)f=0;else if(n>D-10)f=0.5;}
-  return {master:Math.ceil(P.master*f),pair:Math.ceil(P.pair*f),pend:Math.ceil(P.pend*f),weakCap:P.weakCap,revCap:P.revCap,formula:P.formula,concepts:P.concepts,f:f};}
+  return {master:P.master,newMaster:Math.ceil(P.master*f),pair:P.pair,ctxN:P.ctxN,confN:P.confN,pend:Math.ceil(P.pend*f),weakCap:P.weakCap,formula:P.formula,concepts:P.concepts,mistakesN:P.mistakesN,revCap:P.revCap,f:f};}
 function savePlan(upd){var p=Object.assign({},S.meta.plan||{},upd);S.meta.plan=p;WEAK_CAP=planCfg().weakCap;return save('meta','plan',p);}
 
 /* ---------- spaced repetition store (collection 'srs', one doc per stream and letter) ---------- */
@@ -1521,7 +1557,7 @@ function mkPend(o){var x=o.x;return Object.assign({},x,{kind:'bank',st:'b',key:S
 function pairOpts(x){var o=[x.b];String(x.t||'').split('/').forEach(function(t){t=t.trim();if(t&&o.indexOf(t)<0&&t!==x.a)o.push(t);});var L=S.pairs||[],g=0;while(o.length<5&&g<80&&L.length){g++;var y=L[Math.floor(Math.random()*L.length)],c=Math.random()<0.5?y.a:y.b;if(o.indexOf(c)<0&&c!==x.a)o.push(c);}return shuffle(o);}
 function mkPair(x,li){var rec=srsGet('p',pairKey(x));return {kind:'pair',st:'p',key:pairKey(x),w:x.a,a:x.a,b:x.b,m:x.m,trap:x.t?(x.t+(x.tm?' – '+x.tm:'')):'',pair:[x.a,x.b],src:'Synonym pairs',li:li,isNew:!rec,se:seFor(li),opts:pairOpts(x)};}
 function mkWeak(w){var c=wkCard(w);c.kind='weak';return c;}
-function mkCtx(c){var gm=c.general_meaning_if_different||'';return {kind:'ctx',st:'r',key:String(c.word).toLowerCase(),w:c.word,m:c.meaning_in_passage||'',gm:(/^same/i.test(gm)?'':gm),rel:c.confusing_synonym_or_related_word||'',dist:(c.tc_distinctions||[]).join(' '),tag:c.src==='TC'?'TC answer word':(c.src==='RC+TC'?'RC passage + TC answer word':'RC passage word'),src:'Words in context',isNew:!srsGet('r',String(c.word).toLowerCase())};}
+function mkCtx(c){var gm=c.general_meaning_if_different||'';return {kind:'ctx',st:'r',key:String(c.word).toLowerCase(),w:c.word,m:'In context: '+(c.meaning_in_passage||''),gm:(/^same/i.test(gm)?'Same as in context':gm),rel:c.confusing_synonym_or_related_word||'',dist:(c.tc_distinctions||[]).join(' '),tag:c.src==='TC'?'TC answer word':(c.src==='RC+TC'?'RC passage + TC answer word':'RC passage word'),prompt:'Give its meaning as used in a GRE passage, and its general meaning, before you reveal.',src:'Words in context',isNew:!srsGet('r',String(c.word).toLowerCase())};}
 function mkFormula(f){return {kind:'formula',st:'f',key:f.id,w:f.front,m:f.back,trap:f.trap,lines:f.lines||null,tag:f.cat+(f.core?' \u00b7 from the papers':''),src:'Formulas',isNew:!srsGet('f',f.id)};}
 function mkRev(o){var w=o.k,x;
   if(o.st==='m'){x=masterMap().get(w);if(!x)return null;return {kind:'review',st:'m',key:w,w:x.w,m:x.m,tag:posName(x.p),lines:x.t?[['Theme',x.t]]:null,src:'Master list',isNew:false};}
@@ -1533,14 +1569,21 @@ function formulaSession(cat){var T=targetsFor(),d=dToday(),due=dueFormulas().map
   var fresh=(S.formulas||[]).filter(function(f){return !srsGet('f',f.id)&&(!cat||f.cat===cat);});
   var want=cat?Math.max(10,due.length):Math.max(0,T.formula-vsOf(d,'f').a);
   return due.concat(fresh).slice(0,Math.max(want,cat?due.length+10:due.length)).map(mkFormula);}
+function dueOf2(st,ws){return sortDue(dueOf(st,st!=='p',ws||{})).sort(function(a,b){return (b.r.x||0)-(a.r.x||0);});}
 function sessionItems(which){
-  var T=targetsFor(),d=dToday(),ws=weakSet(),out=[];
-  function left(k,target){return Math.max(0,target-vsOf(d,k).n);}
-  if(which==='all'||which==='weak'){out=out.concat(todayWeak().map(mkWeak));var rl=Math.max(0,T.revCap-vsOf(d,'v').a);out=out.concat(dueReviews(ws).slice(0,rl).map(mkRev).filter(Boolean));}
-  if(which==='all'||which==='pair'){var L=S.pairs||[],idx=mapOf('pk',L,function(x){return pairKey(x);});
-    out=out.concat(duePairs().map(function(o){var x=idx.get(o.k);return x?mkPair(x,L.indexOf(x)):null;}).filter(Boolean),newPairs(left('p',T.pair)).map(function(o){return mkPair(o.x,o.li);}));}
-  if(which==='all'||which==='pend')out=out.concat(newPend(left('b',T.pend),ws).map(mkPend));
-  if(which==='all'||which==='master'){var nm=newMaster(left('m',T.master),ws).map(mkMaster);if(S.cd.shuffle)nm=shuffle(nm);out=out.concat(nm);}
+  var T=targetsFor(),d=dToday(),ws=weakSet(),fin=T.f===0,L=S.pairs||[],out=[];
+  if(which==='weak')return todayWeak().map(mkWeak);
+  if(which==='master'){var left=Math.max(0,T.master-vsOf(d,'m').a),due=dueOf2('m',ws).map(mkRev).filter(Boolean).slice(0,left);left-=due.length;
+    var nleft=Math.max(0,Math.min(left,T.newMaster-vsOf(d,'m').n)),nm=newMaster(nleft,ws).map(mkMaster);if(S.cd.shuffle)nm=shuffle(nm);return due.concat(nm);}
+  if(which==='pair'){var lp=Math.max(0,T.pair-vsOf(d,'p').a),idx=mapOf('pk',L,function(x){return pairKey(x);});
+    var dp=duePairs().map(function(o){var x=idx.get(o.k);return x?mkPair(x,L.indexOf(x)):null;}).filter(Boolean);
+    if(fin){var weakP=srsAll('p').filter(function(o){return !srsMastered(o.r)&&(o.r.due||'')>today();}).sort(function(a,b){return (b.r.x||0)-(a.r.x||0);}).map(function(o){var x=idx.get(o.k);return x?mkPair(x,L.indexOf(x)):null;}).filter(Boolean);dp=dp.concat(weakP);}
+    var np=newPairs(Math.max(0,lp-dp.length)).map(function(o){return mkPair(o.x,o.li);});return dp.concat(np).slice(0,Math.max(lp,0));}
+  if(which==='ctx'){var lc=Math.max(0,T.ctxN-vsOf(d,'r').a),dc=dueOf2('r',ws).map(mkRev).filter(Boolean);
+    var fresh=(S.ctx||[]).filter(function(c){var k=String(c.word).toLowerCase();return !srsGet('r',k)&&!ws[k];}).sort(function(a,b){return (/^A/.test(b.priority_tier||'')?1:0)-(/^A/.test(a.priority_tier||'')?1:0)||(b.paper_frequency||0)-(a.paper_frequency||0);});
+    if(fin)fresh=fresh.slice(0,Math.max(0,Math.ceil(lc/4)));return dc.concat(fresh.map(mkCtx)).slice(0,lc);}
+  if(which==='pend'){var db=dueOf2('b',ws).map(mkRev).filter(Boolean),nb=newPend(Math.max(0,T.pend-vsOf(d,'b').n),ws).map(mkPend);return db.concat(nb);}
+  if(which==='all')return sessionItems('weak').concat(sessionItems('master'),sessionItems('pair'),sessionItems('ctx'),sessionItems('pend'));
   return out;}
 function cdRun(list,label){
   if(!list||!list.length){toast('Nothing to study here right now.');return;}
@@ -1560,11 +1603,11 @@ function cdGrade(g){
     vsBump('w',g,false);
   }else{
     var base=srsGet(x.st,x.key),rec=srsNext(base,g);srsPut(x.st,x.key,rec);
-    vsBump({master:'m',bank:'b',pair:'p',formula:'f',ctx:'r',review:'v'}[x.kind],g,!!x.isNew&&!base);
+    vsBump(x.kind==='review'?({m:'m',b:'b',r:'r'}[x.st]||'v'):{master:'m',bank:'b',pair:'p',formula:'f',ctx:'r'}[x.kind],g,!!x.isNew&&!base);
     if(g==='x'&&x.kind!=='formula'){(x.pair||[x.w]).forEach(function(w){addWord(w,meanOf(w)||(x.pair?'':x.m)||'',x.pair?x.pair.filter(function(y){return y!==w;}).join(', '):'',hookFor(w),x.src||'');});}
     if(x.kind==='master'||x.kind==='bank'||x.kind==='pair'){var mk={master:'masterpos',bank:'vocabpos',pair:'pairpos'}[x.kind],o=Object.assign({},S.meta[mk]||{});if(x.li!=null&&x.li+1>(parseInt(o.a,10)||0)){o.a=x.li+1;S.meta[mk]=o;save('meta',mk,o);}}
   }
-  if(x.kind==='pair'){c.flip=true;renderCards();return;}
+  if(x.kind==='pair'){renderCards();return;}
   cdGo(i+1);
 }
 
@@ -1575,18 +1618,21 @@ function vocabStatsCard(title){var c=vocabCounts();
     el('p',{class:'note',style:'margin:0',text:'New = master-list words, synonym pairs and pending bank words you have not recalled yet. Mastered = recalled right on three spaced days, or marked known straight after a correct recall (earlier "Know" taps also count).'}));}
 function streamRows(){
   var T=targetsFor(),d=dToday(),ws=weakSet(),fin=T.f===0;
-  var rl=Math.max(0,T.revCap-vsOf(d,'v').a),wr=todayWeak().length+Math.min(dueReviews(ws).length,rl);
-  var mLeft=newMaster(1e9,ws).length,pLeft=newPairs(1e9).length,bLeft=newPend(1e9,ws).length;
+  var mDue=dueOf('m',true,ws).length,mNew=newMaster(1e9,ws).length,mDone=vsOf(d,'m').a,mAvail=mDue+Math.min(mNew,Math.max(0,T.newMaster-vsOf(d,'m').n));
+  var pDone=vsOf(d,'p').a,pAvail=sessionItems('pair').length,xDone=vsOf(d,'r').a,xAvail=sessionItems('ctx').length;
+  var wDone=vsOf(d,'w').a,wDue=todayWeak().length,bDone=vsOf(d,'b').n,bNew=newPend(1e9,ws).length;
   return [
-    {k:'vm',name:'Master list',sub:mLeft+' of '+(S.master||[]).length+' not started',p:vsOf(d,'m').n,g:Math.min(T.master,vsOf(d,'m').n+mLeft),which:'master',paused:fin},
-    {k:'vp',name:'Synonym pairs',sub:pLeft+' of '+(S.pairs||[]).length+' not started · recall is tracked apart from single words',p:vsOf(d,'p').a,g:vsOf(d,'p').a+duePairs().length+Math.max(0,Math.min(T.pair-vsOf(d,'p').n,pLeft)),which:'pair',paused:fin&&!duePairs().length},
-    {k:'vw',name:'Weak & due revision',sub:dueWords().length+' weak due · '+dueReviews(ws).length+' other words due',p:vsOf(d,'w').a+vsOf(d,'v').a,g:vsOf(d,'w').a+vsOf(d,'v').a+wr,which:'weak'},
-    {k:'vn',name:'Pending bank words',sub:bLeft+' still pending',p:vsOf(d,'b').n,g:Math.min(T.pend,vsOf(d,'b').n+bLeft),which:'pend',paused:fin}];}
+    {k:'vm',name:'Master vocabulary',sub:mDue+' due \u00b7 '+mNew+' of '+(S.master||[]).length+' not started'+(fin?' \u00b7 final days: due words only':''),p:mDone,g:Math.min(T.master,mDone+mAvail),target:T.master,which:'master'},
+    {k:'vp',name:'GRE synonym pairs',sub:'Partner, both meanings and the shared meaning \u00b7 '+duePairs().length+' due',p:pDone,g:Math.min(T.pair,pDone+pAvail),target:T.pair,which:'pair'},
+    {k:'vx',name:'Words in context',sub:'Meaning in context and general meaning \u00b7 '+dueOf('r',true,ws).length+' due',p:xDone,g:Math.min(T.ctxN,xDone+xAvail),target:T.ctxN,which:'ctx'},
+    {k:'vw',name:'Weak word revision',sub:'All due weak words, most-missed first',p:wDone,g:wDone+wDue,target:wDone+wDue,which:'weak'},
+    {k:'vn',name:'Pending vocabulary',sub:bNew+' still pending'+(fin?' \u00b7 paused in the final days':''),p:bDone,g:Math.min(T.pend,bDone+bNew),target:T.pend,which:'pend',paused:T.pend===0}];}
 function renderStudyHome(box){
   var T=targetsFor(),fin=T.f===0,rows=streamRows();
   var c=el('div',{class:'card'},el('div',{class:'row',style:'justify-content:space-between;align-items:center'},el('h2',{text:'Today’s vocabulary'}),el('span',{class:'chip',text:'Day '+Math.max(1,dayNo())+' · '+phaseOf(dayNo())})));
-  if(fin)c.append(el('div',{class:'tip',text:'Final review days: no new words. Clear weak and due words, then pairs that are due.'}));
+  if(fin)c.append(el('div',{class:'tip',text:'Final review days: no new master or pending words. Weak words, due words, synonym pairs and confusing words come first.'}));
   var all=sessionItems('all').length;
+  rows=rows.filter(function(r){return !r.paused;});
   c.append(el('div',null,el('button',{class:'btn',type:'button',disabled:all?null:true,onclick:function(){cdRun(sessionItems('all'),'Today’s vocabulary');}},all?'Start all ('+all+' cards, in order)':'All done for today')));
   var acts=el('div',{class:'acts'});
   rows.forEach(function(r){var met=r.g===0||r.p>=r.g,pc=r.g?Math.min(100,Math.round(r.p/r.g*100)):100;
@@ -1595,7 +1641,7 @@ function renderStudyHome(box){
   c.append(acts);
   var sh=el('input',{type:'checkbox',style:'width:auto',checked:S.cd.shuffle?true:null,onchange:function(){S.cd.shuffle=this.checked;}});
   c.append(el('label',{style:'flex-direction:row;align-items:center;gap:8px'},sh,'Shuffle the master words'),
-    el('p',{class:'note',style:'margin:0',text:'Targets: '+T.master+' master · '+T.pair+' pairs · '+T.pend+' pending · up to '+T.weakCap+' weak + '+T.revCap+' due reviews a day. Change them in 30-Day > Settings.'}));
+    el('p',{class:'note',style:'margin:0',text:'Targets: '+T.master+' master (due first, then new) · '+T.pair+' pairs · '+T.ctxN+' words in context · all due weak words · '+T.pend+' pending. Confusing words: Vocabulary > Confusion. Change targets in 30-Day > Settings.'}));
   box.append(c,vocabStatsCard());
   box.append(el('div',{class:'card'},el('h2',{text:'Weak words only'}),el('p',{class:'muted small',style:'margin:0',text:'A miss brings a word back tomorrow. Right answers space it out to 3, then 7 days; three in a row and it is mastered.'}),weakButtons()));
   box.append(el('div',{class:'card'},el('h2',{text:'How recall works'}),el('p',{class:'small',style:'margin:0',text:'Each card shows the word only. Say or type the meaning, then reveal and grade yourself honestly: Didn’t know, Partly, or Knew it. Opening a card never counts. Missed words come back tomorrow and join your weak words; correct ones come back after 2, 4, 8 and 16 days. "Already knew it" appears only after a correct recall of a new word.'})));
@@ -1622,21 +1668,25 @@ function renderCards(){
   var card=el('div',{class:'card'},cdHeader(c,i,x));
   var fc=el('div',{class:'flashcard',style:'cursor:default'});
   if(x.kind==='pair'){
-    fc.append(el('div',{class:'muted small',text:'Which word makes a sentence-equivalence pair with'}),el('div',{class:'w',text:x.a}),el('div',{class:'muted small',text:'Pick its partner. Meanings show after you answer.'}));
+    var pk=c.pick[i],pOk=pk===x.b;
+    fc.append(el('div',{class:'muted small',text:'Step 1 \u00b7 which word makes a sentence-equivalence pair with'}),el('div',{class:'w',text:x.a}),el('div',{class:'muted small',text:'Meanings show only after you answer.'}));
     card.append(fc);
-    var ol=el('div',{class:'opts'});x.opts.forEach(function(o,oi){var picked=c.pick[i]===o,right=o===x.b,cls='opt'+(picked?' sel':'');if(g)cls+=right?' ok':(picked?' no':'');
-      ol.append(el('button',{class:cls,type:'button',disabled:g?true:null,onclick:function(){c.pick[i]=o;cdGrade(o===x.b?'r':'x');}},el('span',{class:'letter',text:String.fromCharCode(65+oi)}),el('span',{class:'otext',text:o})));});
+    var ol=el('div',{class:'opts'});x.opts.forEach(function(o,oi){var picked=pk===o,right=o===x.b,cls='opt'+(picked?' sel':'');if(pk)cls+=right?' ok':(picked?' no':'');
+      ol.append(el('button',{class:cls,type:'button',disabled:pk?true:null,onclick:function(){c.pick[i]=o;if(o!==x.b){cdGrade('x');c.flip=true;}renderCards();}},el('span',{class:'letter',text:String.fromCharCode(65+oi)}),el('span',{class:'otext',text:o})));});
     card.append(ol);
-    if(g){var info=el('div',{class:'list'});
-      info.append(el('div',{class:'tip',text:(g==='r'?'Right. ':'Not this time: the partner is '+x.b+'. Both words are now weak words. ')+'Shared meaning: '+x.m}));
+    if(pk&&pOk&&!c.flip){card.append(el('div',{class:'tip',text:'Right partner. Step 2: say the meaning of '+x.a+', the meaning of '+x.b+', and the meaning they share. Then reveal and grade yourself.'}),el('div',null,el('button',{class:'btn big',type:'button',onclick:function(){c.flip=true;renderCards();}},'Reveal meanings')));box.append(card);return;}
+    if(pk&&c.flip){var info=el('div',{class:'list'});
+      info.append(el('div',{class:'tip',text:(pOk?'':'Not this time: the partner is '+x.b+'. The pair and both words come back tomorrow. ')+'Shared meaning: '+x.m}));
       var dl=el('dl',{class:'kv'});function kv(k,v){if(v){dl.append(el('dt',{text:k}),el('dd',{text:v}));}}
       kv(x.a,meanOf(x.a));kv(x.b,meanOf(x.b));if(x.trap)kv('Trap pair',x.trap);
       if(x.se){kv('Why the pair works',x.se.why_correct_pair_works);kv('Why the trap fails',x.se.why_distractor_fails);kv('Clues',(x.se.contextual_clues||[]).join('; '));kv('ETS trap',x.se.ets_trap_pattern);}
-      info.append(dl);card.append(info,el('div',null,el('button',{class:'btn',type:'button',onclick:function(){cdGo(i+1);}},i===c.list.length-1?'Finish':'Next card')));}
+      info.append(dl);card.append(info);
+      if(!g)card.append(el('p',{class:'small',style:'margin:0;font-weight:600',text:'Did you know both meanings and the shared meaning?'}),el('div',{class:'grade'},el('button',{class:'btn bad',type:'button',onclick:function(){cdGrade('x');}},'\u2717 No'),el('button',{class:'btn warn',type:'button',onclick:function(){cdGrade('p');}},'\u2248 Partly'),el('button',{class:'btn good',type:'button',onclick:function(){cdGrade('r');}},'\u2713 All three')));
+      else card.append(el('div',null,el('button',{class:'btn',type:'button',onclick:function(){cdGo(i+1);}},i===c.list.length-1?'Finish':'Next card')));}
     box.append(card);return;}
   fc.append(el('div',{class:'w',style:x.kind==='formula'?'font-size:24px':null,text:x.w}),x.tag?el('div',{class:'muted small',text:x.tag}):null);
   if(!c.flip){
-    fc.append(el('div',{class:'muted small',text:x.kind==='formula'?'Recall the formula, what each letter means and when to use it, then reveal.':'Say the meaning out loud, or type it below, before you reveal.'}));
+    fc.append(el('div',{class:'muted small',text:x.prompt||(x.kind==='formula'?'Recall the formula, what each letter means and when to use it, then reveal.':'Say the meaning out loud, or type it below, before you reveal.')}));
     var ty=el('input',{type:'text','aria-label':'Type the meaning (optional)',placeholder:'Type the meaning (optional)',autocomplete:'off',autocapitalize:'none'});ty.value=c.typed[i]||'';ty.addEventListener('input',function(){c.typed[i]=ty.value;});
     ty.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();c.flip=true;renderCards();}});
     card.append(fc,ty,el('div',{class:'row'},el('button',{class:'btn big',type:'button',onclick:function(){c.flip=true;renderCards();}},'Reveal'),
@@ -2170,23 +2220,22 @@ function renderMistakes(){
 /* ====================== Today, 30-day plan, dashboard ====================== */
 function logsOn(list,d){return list.filter(function(v){return v.date===d;});}
 function actsFor(){
-  var t=today(),dd=dToday(),T=targetsFor(t),fin=T.f===0,rows=streamRows(),A=[];
-  rows.forEach(function(r){A.push({k:r.k,t:PLAN_ACTS.filter(function(p){return p[0]===r.k;})[0][1],p:r.p,g:r.g,paused:!!r.paused&&r.g===0,sub:r.sub,go:function(){cdRun(sessionItems(r.which),r.name);}});});
+  var t=today(),dd=dToday(),T=targetsFor(t),A=[],rows=streamRows(),nm={};PLAN_ACTS.forEach(function(p){nm[p[0]]=p[1];});
+  rows.forEach(function(r){A.push({k:r.k,t:nm[r.k],p:r.p,g:r.g,target:r.target,paused:!!r.paused,sub:r.sub,go:function(){cdRun(sessionItems(r.which),nm[r.k]);}});});
+  var cDone=vsOf(dd,'c').a;A.splice(3,0,{k:'vc',t:nm.vc,p:cDone,g:Math.min(T.confN,cDone+(S.conf||[]).length),target:T.confN,sub:'Choose the right word from a definition or example',go:function(){S.cq={qs:cqBuild(Math.max(1,T.confN-cDone)),i:0,ans:{},ok:0};go('vocab','conf');}});
   var fd=vsOf(dd,'f').a,fl=dueFormulas().length+(S.formulas||[]).filter(function(f){return !srsGet('f',f.id);}).length;
-  A.push({k:'f',t:'Quant formulas & rules',p:fd,g:fd+Math.max(0,Math.min(T.formula-fd,fl)),sub:dueFormulas().length+' due · '+(S.formulas||[]).filter(function(f){return srsMastered(srsGet('f',f.id));}).length+' of '+(S.formulas||[]).length+' mastered',go:function(){cdRun(formulaSession(null),'Formula revision');}});
-  var tcq=0;logsOn(tcLogs(),t).forEach(function(v){tcq+=v.total||0;});var P0=planCfg(),otr=otcRecent(20),rcp=rcPerf();
-  A.push({k:'tc',t:'Verbal: text completion practice',p:tcq,g:P0.tcN,sub:'Original questions, adaptive'+(otr.acc!=null?' \u00b7 recent '+otr.acc+'%':''),go:function(){go('verbal','practice');}});
-  A.push({k:'rc',t:'Verbal: reading passages',p:logsOn(rcLogs(),t).length,g:P0.rcN,sub:'Passage chosen for your level'+(rcp.acc!=null?' \u00b7 recent '+rcp.acc+'%':''),go:function(){go('verbal','rc');}});
-  var kd=vsOf(dd,'k').a;A.push({k:'qc',t:'Quant concept revision',p:kd,g:Math.max(T.concepts,kd),sub:'Lesson + self-check'+(qref().concepts.length?' \u00b7 next: '+catOfTopic((conceptQueue()[0]||{}).topic_group):''),go:function(){S.qlearn=null;go('quant','learn');}});
-  var vx=sects('V').filter(function(d){return d.date===t;}).length+logsOn(tcLogs(),t).length,qx=sects('Q').filter(function(d){return d.date===t;}).length+logsOn(qdLogs(),t).length;
-  A.push({k:'x',t:'Verbal: 2 ETS-style sections',p:vx,g:2,sub:fin?'Final days: timed, full sections':'Log each section (score + wrong answers) in Verbal > ETS sections; app drills count too',go:function(){go('verbal','ets');}});
-  A.push({k:'y',t:'Quant: 2 ETS-style sections',p:qx,g:2,sub:fin?'Final days: timed, full sections':'Log each section in Quant > ETS sections; app drills count too',go:function(){go('quant','ets');}});
-  var redone=allMisses().filter(function(o){return o.d.redoLast===t;}).length,uncl=allMisses().filter(function(o){return o.d.date===t&&!catOf(o.d,o.col);}).length,dueR=redoList().length;
-  A.push({k:'r',t:'Mistake review & reattempts',p:redone,g:redone+Math.min(dueR,Math.max(0,25-redone))+uncl,sub:dueR+' due to reattempt'+(dueR>25?' (25 a day; the rest roll over)':'')+(uncl?' · '+uncl+' of today’s misses still need a category':''),go:function(){go('mistakes');}});
-  A.forEach(function(a){a.met=a.g===0||a.p>=a.g;a.done=!a.paused&&((a.met&&!dd['off_'+a.k])||!!dd[a.k]);});
+  A.push({k:'f',t:nm.f,p:fd,g:fd+Math.max(0,Math.min(T.formula-fd,fl)),target:T.formula,sub:dueFormulas().length+' due \u00b7 '+(S.formulas||[]).filter(function(f){return srsMastered(srsGet('f',f.id));}).length+' of '+(S.formulas||[]).length+' mastered',go:function(){cdRun(formulaSession(null),'Formula revision');}});
+  var kd=vsOf(dd,'k').a,nq=S.qrefFile?conceptQueue()[0]:null;
+  A.push({k:'qc',t:nm.qc,p:kd,g:T.concepts,target:T.concepts,sub:'Explanation, examples and a self-test'+(nq?' \u00b7 next: '+catOfTopic(nq.topic_group):''),go:function(){S.qlearn=nq?nq.id:null;go('quant','learn');}});
+  ['y','x'].forEach(function(k){var sec=k==='y'?'Q':'V',st=secStatus(sec),done=[1,2].filter(function(n){return st[n]&&!st[n].partial;}).length,next=!st[1]||st[1].partial?1:2;
+    A.push({k:k,t:nm[k],p:done,g:2,target:2,unit:'sections',sub:secLine(sec,st)+(sec==='V'?' \u00b7 TC + SE + one passage':''),go:function(){if(done>=2){go(sec==='V'?'verbal':'quant','ets');return;}startSection(sec,next);},
+      alt:{label:'Log a book section',fn:function(){go(sec==='V'?'verbal':'quant','ets');}}});});
+  var redone=allMisses().filter(function(o){return o.d.redoLast===t;}).length,dueR=redoList().length;
+  A.push({k:'r',t:nm.r,p:redone,g:redone+Math.min(dueR,Math.max(0,T.mistakesN-redone)),target:T.mistakesN,sub:dueR+' due now, overdue and recurring first'+(dueR+redone<T.mistakesN?' \u00b7 fewer than '+T.mistakesN+' are due today':''),go:function(){go('mistakes');}});
+  A.forEach(function(a){a.met=!a.paused&&(a.g===0||a.p>=a.g);a.done=a.met;a.left=Math.max(0,a.g-a.p);});
   return A;}
 function syncDaily(A){var t=today(),cur=Object.assign({},S.daily[t]||{}),ch=false;
-  A.forEach(function(a){if(a.met&&!a.paused&&!cur[a.k]&&!cur['off_'+a.k]){cur[a.k]=true;ch=true;}});
+  A.forEach(function(a){if(!!cur[a.k]!==!!a.met){cur[a.k]=!!a.met;ch=true;}});
   var cnt=A.filter(function(a){return !a.paused;}),pc=cnt.length?Math.round(cnt.filter(function(a){return a.done;}).length/cnt.length*100):0;
   if(cur.pct!==pc){cur.pct=pc;ch=true;}var np=A.filter(function(a){return a.paused;}).map(function(a){return a.k;}).join(',');if((cur.paused||'')!==np){cur.paused=np;ch=true;}
   if(ch&&S.db&&S.ready.daily){cur.date=t;S.daily[t]=cur;save('daily',t,cur);}return pc;}
@@ -2199,34 +2248,36 @@ function adaptNotes(A){
   if(n>1&&n<=P.days+1&&yv){var miss=PLAN_ACTS.filter(function(p){var paused=(yv.paused||'').split(',');return !yv[p[0]]&&paused.indexOf(p[0])<0;}).map(function(p){return p[1];});if(miss.length)notes.push('Carried over from yesterday: '+miss.join(', ')+'. Anything due from yesterday is already in today’s lists.');}
   else if(n>1&&n<=P.days+1&&!yv)notes.push('Nothing was logged yesterday. Start with weak and due words: they pile up fastest.');
   var dw=dueWords().length,tw=todayWeak().length;if(dw>tw)notes.push(dw-tw+' weak words are waiting beyond today’s cap of '+P.weakCap+'. They roll to tomorrow; raise the cap in 30-Day > Settings if you have time.');
-  var ws=weakSet(),dr=dueReviews(ws).length,rl=Math.max(0,P.revCap-vsOf(dToday(),'v').a);if(dr>rl)notes.push(dr-rl+' other words are overdue beyond today’s review cap. Do them before new master words if you can.');
+  var ws=weakSet(),dm=dueOf('m',true,ws).length;if(dm>P.master)notes.push(dm-P.master+' master words are overdue beyond today\u2019s 100; they come first tomorrow.');
   var qc=quantByCat().filter(function(o){return o.weak;}).sort(function(a,b){return (a.acc==null?50:a.acc)-(b.acc==null?50:b.acc)||b.miss-a.miss;});if(qc[0])notes.push('Quant focus: '+qc[0].cat+(qc[0].acc!=null?' ('+qc[0].acc+'%)':'')+(qc[0].miss?', '+qc[0].miss+' misses':'')+'. Revise its formula cards and redo its missed questions first.');
   var s=mkStats(),vk=Object.keys(s.catsV).filter(function(k){return k!=='Unclassified';}).sort(function(a,b){return s.catsV[b]-s.catsV[a];})[0];if(vk&&s.catsV[vk]>=2)notes.push('Verbal focus: '+vk+' ('+s.catsV[vk]+' misses). '+({'Vocabulary':'Keep weak words at zero due.','Sentence logic':'Predict each blank in your own words before reading the choices.','Synonym confusion':'Do 15 questions in Pair practice.','Contextual misunderstanding':'Read the whole sentence before the choices.','RC inference':'Choose the answer that must be true, not the one that could be.','RC evidence selection':'Point to the line that proves the answer.','Passage structure':'Write a 5-word summary of each paragraph.','Distractor elimination':'Cross out choices for a reason you can say aloud.'}[vk]||''));
-  var ph=phaseOf(n);if(ph==='Final review')notes.push('Final review: no new vocabulary. Spend the time on timed full sections, reattempting open mistakes and weak words.');else if(ph==='Consolidate')notes.push('Consolidation: new-word targets are halved so revision keeps up.');
+  var ph=phaseOf(n);if(ph==='Final review')notes.push('Final review: no new master or pending words. Priorities: weak words, synonym and confusing pairs, TC/SE/RC in timed sections, formulas and weak concepts, and mistake reattempts.');else if(ph==='Consolidate')notes.push('Consolidation: new-word targets are halved so revision keeps up.');
   return notes;}
 function renderToday(){
   var body=$('#todayBody');if(!body)return;body.hidden=false;body.textContent='';
   if(S.db&&S.ready.meta&&!S.meta.backup3)body.append(el('div',{class:'banner'},el('p',{style:'margin:0 0 8px',text:'The app has been rebuilt. Your data is untouched; download a backup of everything before you continue, just in case.'}),
     el('div',{class:'row'},el('button',{class:'btn small',type:'button',onclick:doBackup},'Download backup'),el('button',{class:'btn small ghost',type:'button',onclick:function(){var m={date:today(),skipped:true};S.meta.backup3=m;save('meta','backup3',m);render();}},'Skip'))));
-  if(!S.master||!S.fileBank.size){body.append(el('div',{class:'card muted',text:'Loading...'}));return;}
-  var t=today(),n=dayNo(t),P=planCfg(),A=actsFor(),pc=syncDaily(A),exam=dBetween(t,P.exam);
-  var nxt=A.filter(function(a){return !a.done&&!a.paused;})[0];
+  if(!S.master||!S.fileBank.size||!S.qrefFile||!S.formulas){body.append(el('div',{class:'card muted',text:'Loading...'}));return;}
+  var t=today(),n=dayNo(t),P=planCfg(),A=actsFor(),pc=syncDaily(A),exam=dBetween(t,P.exam),cnt=A.filter(function(a){return !a.paused;});
+  var nxt=cnt.filter(function(a){return !a.done;})[0];
   var hc=el('div',{class:'card'},el('div',{class:'row',style:'justify-content:space-between;align-items:baseline'},el('h2',{text:n>=1&&n<=P.days?'Day '+n+' of '+P.days:phaseOf(n)}),el('span',{class:'chip '+(phaseOf(n)==='Final review'?'bad':''),text:phaseOf(n)})),
-    el('p',{class:'muted small',style:'margin:0',text:(n<=P.days?Math.max(0,P.days-n)+' plan days left after today':'Plan finished')+' · '+(exam>=0?exam+' days to your GRE ('+nice(P.exam)+')':'exam date passed')}),
-    el('div',{class:'row',style:'align-items:center'},el('span',{class:'big',text:pc+'%'}),el('span',{class:'muted small',text:'of today’s plan done'})),el('div',{class:'bar '+(pc>=100?'good':'')},el('i',{style:'width:'+Math.max(2,pc)+'%'})));
-  if(nxt)hc.append(el('button',{class:'btn big',type:'button',onclick:nxt.go},'Next: '+nxt.t+(nxt.g?' ('+nxt.p+' / '+nxt.g+')':'')));
-  else hc.append(el('div',{class:'tip',text:'Everything on today’s plan is done.'}));
+    el('p',{class:'muted small',style:'margin:0',text:(n<=P.days?Math.max(0,P.days-n)+' plan days left after today':'Plan finished')+' \u00b7 '+(exam>=0?exam+' days to your GRE ('+nice(P.exam)+')':'exam date passed')}),
+    el('div',{class:'row',style:'align-items:center'},el('span',{class:'big',text:pc+'%'}),el('span',{class:'muted small',text:cnt.filter(function(a){return a.done;}).length+' of '+cnt.length+' activities complete'})),el('div',{class:'bar '+(pc>=100?'good':'')},el('i',{style:'width:'+Math.max(2,pc)+'%'})));
+  if(nxt)hc.append(el('button',{class:'btn big',type:'button',onclick:nxt.go},'Next: '+nxt.t+' ('+nxt.left+' left)'));else hc.append(el('div',{class:'tip',text:'Everything on today\u2019s plan is complete.'}));
   body.append(hc);
-  var acts=el('div',{class:'acts'});
-  A.forEach(function(a){var pcA=a.g?Math.min(100,Math.round(a.p/a.g*100)):100;
-    acts.append(el('div',{class:'act','data-done':a.done?'true':'false'},
-      el('button',{class:'box',type:'button','aria-label':(a.done?'Untick ':'Tick ')+a.t,'aria-pressed':a.done?'true':'false',onclick:function(){toggleDaily(a.k);},text:a.done?'✓':''}),
-      el('div',{class:'grow'},el('span',{class:'lbl',text:a.t}),a.paused?null:el('div',{class:'bar '+(a.met?'good':'')},el('i',{style:'width:'+Math.max(2,pcA)+'%'})),
-        el('span',{class:'note',text:a.paused?'Paused in the final review days':((a.g?a.p+' / '+a.g:'Nothing due')+(a.sub?' · '+a.sub:''))})),
-      a.paused?null:el('button',{class:'btn small'+(a.done?' ghost':''),type:'button',onclick:a.go},a.done?'Open':'Start')));});
-  body.append(el('div',{class:'card'},el('div',{class:'row',style:'justify-content:space-between;align-items:center'},el('h2',{text:'Today’s plan'}),el('span',{class:'chip '+(pc>=100?'good':''),text:A.filter(function(a){return a.done;}).length+' of '+A.filter(function(a){return !a.paused;}).length})),
-    acts,el('p',{class:'note',style:'margin:0',text:'An activity ticks itself when its target is met. Tick it yourself only for work done outside the app; opening an activity never ticks it.'})));
-  var notes=adaptNotes(A);if(notes.length){var nc=el('div',{class:'card'},el('h2',{text:'Adjusted for today'}));notes.forEach(function(x){nc.append(el('p',{class:'small',style:'margin:0',text:'• '+x}));});body.append(nc);}
+  var groups=[['A. Vocabulary',['vm','vp','vx','vc','vw','vn']],['B. Quant',['f','qc','y']],['C. Verbal',['x']],['D. Mistake review',['r']]];
+  groups.forEach(function(gp){var card=el('div',{class:'card'},el('h2',{text:gp[0]})),acts=el('div',{class:'acts'});
+    gp[1].forEach(function(k){var a=A.filter(function(x){return x.k===k;})[0];if(!a)return;var pcA=a.g?Math.min(100,Math.round(a.p/a.g*100)):100,u=a.unit||'';
+      var status=a.paused?'Paused':(a.done?(a.g===0?'Nothing due':'Complete'):(a.p>0?'In progress':'Not started'));
+      acts.append(el('div',{class:'act','data-done':a.done?'true':'false'},
+        el('div',{class:'grow'},el('div',{class:'row',style:'justify-content:space-between;align-items:center;gap:6px;flex-wrap:nowrap'},el('span',{class:'lbl',text:a.t}),el('span',{class:'chip '+(a.done?'good':(a.p>0?'warn':'')),text:status})),
+          a.paused?null:el('div',{class:'bar '+(a.done?'good':'')},el('i',{style:'width:'+Math.max(2,pcA)+'%'})),
+          el('span',{class:'small',text:a.paused?'Paused in the final review days':('Target '+a.target+(u?' '+u:'')+' \u00b7 done '+a.p+' \u00b7 left '+a.left+(a.g<a.target&&!a.done?' (only '+a.g+' available today)':'')+(a.g<a.target&&a.done&&a.g>0?' (all that was available)':''))}),
+          el('span',{class:'note',text:a.sub||''}),
+          a.paused?null:el('div',{class:'row',style:'gap:6px'},el('button',{class:'btn small'+(a.done?' ghost':''),type:'button',onclick:a.go},a.done?'Open':(a.p>0?'Continue':'Start')),a.alt&&!a.done?el('button',{class:'btn small ghost',type:'button',onclick:a.alt.fn},a.alt.label):null))));});
+    card.append(acts);body.append(card);});
+  body.append(el('p',{class:'note',style:'margin:0'},'An activity is complete only when its target is met through recorded answers. Opening an activity, or viewing a word, never counts. Sections count when you finish them in the app or log an ETS section.'));
+  var notes=adaptNotes(A);if(notes.length){var nc=el('div',{class:'card'},el('h2',{text:'Adjusted for today'}));notes.forEach(function(x){nc.append(el('p',{class:'small',style:'margin:0',text:'\u2022 '+x}));});body.append(nc);}
   body.append(redoCard());
   body.append(vocabStatsCard('Vocabulary at a glance'));
 }
@@ -2287,12 +2338,12 @@ function planSettings(){
   var tp=el('input',{type:'checkbox',style:'width:auto',checked:P.taper?true:null});
   return el('details',{class:'card',open:S.planOpen?true:null,ontoggle:function(){S.planOpen=this.open;}},el('summary',{text:'Settings: dates and daily targets'}),
     el('div',{class:'row'},el('label',null,'Plan start (day 1)',inp('start','date',P.start)),el('label',null,'Plan length (days)',inp('days','number',P.days)),el('label',null,'GRE date',inp('exam','date',P.exam))),
-    el('div',{class:'row'},el('label',null,'Master words / day',inp('master','number',P.master)),el('label',null,'Synonym pairs / day',inp('pair','number',P.pair)),el('label',null,'Pending words / day',inp('pend','number',P.pend))),
-    el('div',{class:'row'},el('label',null,'Weak words cap / day',inp('weakCap','number',P.weakCap)),el('label',null,'Due reviews cap / day',inp('revCap','number',P.revCap)),el('label',null,'Formula cards / day',inp('formula','number',P.formula)),el('label',null,'Quant concepts / day',inp('concepts','number',P.concepts))),
-    el('div',{class:'row'},el('label',null,'TC questions / day',inp('tcN','number',P.tcN)),el('label',null,'RC passages / day',inp('rcN','number',P.rcN))),
-    el('label',{style:'flex-direction:row;align-items:center;gap:8px'},tp,'Taper new words (half in days 21–25, none in the last 5)'),
-    el('div',null,el('button',{class:'btn',type:'button',onclick:function(){var u={taper:tp.checked};['start','exam'].forEach(function(k){if(f[k].value)u[k]=f[k].value;});['days','master','pair','pend','weakCap','revCap','formula','concepts','tcN','rcN'].forEach(function(k){var v=parseInt(f[k].value,10);if(!isNaN(v)&&v>=0)u[k]=v;});savePlan(u).then(function(ok){if(ok)toast('Settings saved');render();});}},'Save settings')));}
-
+    el('div',{class:'row'},el('label',null,'Master words / day',inp('master','number',P.master)),el('label',null,'Synonym pairs / day',inp('pair','number',P.pair)),el('label',null,'Words in context / day',inp('ctxN','number',P.ctxN))),
+    el('div',{class:'row'},el('label',null,'Confusing pairs / day',inp('confN','number',P.confN)),el('label',null,'Pending words / day',inp('pend','number',P.pend)),el('label',null,'Weak words cap (0 = all due)',inp('weakCap','number',P.weakCap))),
+    el('div',{class:'row'},el('label',null,'Formula cards / day',inp('formula','number',P.formula)),el('label',null,'Quant concepts / day',inp('concepts','number',P.concepts)),el('label',null,'Mistake reattempts / day',inp('mistakesN','number',P.mistakesN))),
+    el('p',{class:'note',style:'margin:0',text:'Sections are fixed at 2 a day for Verbal and Quant: 12 and 15 questions.'}),
+    el('label',{style:'flex-direction:row;align-items:center;gap:8px'},tp,'Taper new words (half in days 21\u201325; no new master or pending words in the last 5)'),
+    el('div',null,el('button',{class:'btn',type:'button',onclick:function(){var u={taper:tp.checked};['start','exam'].forEach(function(k){if(f[k].value)u[k]=f[k].value;});['days','master','pair','ctxN','confN','pend','weakCap','formula','concepts','mistakesN'].forEach(function(k){var v=parseInt(f[k].value,10);if(!isNaN(v)&&v>=0)u[k]=v;});savePlan(u).then(function(ok){if(ok)toast('Settings saved');render();});}},'Save settings')));}
 /* ---------- dashboard ---------- */
 function renderDash(){
   var box=$('#dashBody');if(!box)return;box.textContent='';
