@@ -203,5 +203,23 @@
   }
  },
  "merged_rc_and_tc_same_word": 10,
- "formulas": 78
+ "formulas": 78,
+ "quant": {
+  "concept_bank": 10,
+  "subtopics": 26,
+  "formula_bank": 22,
+  "trap_bank": 10,
+  "variation_bank": 8,
+  "daily_revision_sections": 6,
+  "trap_scenarios_written_for_app": 20,
+  "issues": [
+   "quant_question_bank.json was not uploaded; original paper questions are not loaded in any case.",
+   "Uploaded names differ from the brief: quant_variation_bank.json (brief: quant_question_variations.json) and quant_daily_revision_bank.json (brief: quant_daily_revision.json).",
+   "quant_daily_revision_bank.json sections A, C and D duplicate the formula, variation and trap banks exactly (checked field by field); stored as links, not copies. B matches the concept bank counts.",
+   "Question-id lists are capped (20-25 ids) while counts are larger, e.g. CON_01 Core Arithmetic lists 25 of 125, TRP_03 lists 20 of 313. Counts kept as given.",
+   "Counts look inconsistent: Sequences has 13 questions in the concept bank but VAR_08 (sequences) claims 321 and FRM_22 313; Algebra is only 13 questions (1.5%). Treat topic shares as rough.",
+   "FRM_22 is titled \"Arithmetic & Geometric Sequences\" but gives only arithmetic-sequence formulas.",
+   "All 22 formula examples and 8 variation examples were checked arithmetically: correct."
+  ]
+ }
 }
