@@ -1,0 +1,207 @@
+{
+ "generated": "2026-12-02",
+ "datasets": {
+  "confusion_bank.json": {
+   "records": 48,
+   "imported": 48,
+   "fields_kept": "all",
+   "fields_dropped": [],
+   "needs_verification": 0,
+   "notes": "Empty reference lists on some words are kept as-is: CONF_029, CONF_030, CONF_032, CONF_035, CONF_037, CONF_043, CONF_045, CONF_046, CONF_047, CONF_048"
+  },
+  "se_contextual_explanations.json": {
+   "records": 158,
+   "imported": 158,
+   "fields_kept": "all",
+   "fields_dropped": [],
+   "linked_to_synonym_pairs": 158,
+   "unlinked": [],
+   "needs_verification": [
+    "SE_081",
+    "SE_145"
+   ],
+   "notes": "Contains no question text. Some why_correct_pair_works lines paraphrase the sentence clue; kept."
+  },
+  "rc_contextual_vocabulary.json": {
+   "records": 147,
+   "imported": 147,
+   "fields_kept": "all except contextual_excerpt",
+   "fields_dropped": [
+    "contextual_excerpt (verbatim passage text from the recalled papers)"
+   ],
+   "duplicates": [],
+   "already_in_master": 46,
+   "in_2424_bank": 103,
+   "new_words": 40
+  },
+  "tc_question_bank.json": {
+   "records": 192,
+   "imported_questions": 0,
+   "answer_words_imported": 291,
+   "fields_kept": "correct_answers, correct_meanings, vocab_distinctions, paper_and_question_refs, paper_frequency, priority_tier, needs_verification, verification_note",
+   "fields_dropped": [
+    "question_text",
+    "choices_raw",
+    "sentence_logic_and_clues",
+    "why_correct_fits",
+    "why_incorrect_fail (all describe the recalled questions themselves)"
+   ],
+   "skipped_answers": [
+    [
+     "TC_055",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_056",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_057",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_058",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_059",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_060",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_062",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_063",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_064",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_065",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_066",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_067",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_068",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_069",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_070",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_078",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_079",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_080",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_082",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_083",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_084",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_087",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_114",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_117",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_119",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_120",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_123",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_125",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_126",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_127",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_128",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_129",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_130",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_134",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_159",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_183",
+     "[Needs manual verification]"
+    ],
+    [
+     "TC_188",
+     "[Needs manual verification]"
+    ]
+   ],
+   "records_flagged_needs_verification": 49,
+   "records_with_no_choices_captured": 30,
+   "answer_words_also_in_master": 96,
+   "answer_words_also_in_bank": 79
+  }
+ },
+ "merged_rc_and_tc_same_word": 10,
+ "formulas": 78
+}
