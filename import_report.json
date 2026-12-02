@@ -221,5 +221,23 @@
    "FRM_22 is titled \"Arithmetic & Geometric Sequences\" but gives only arithmetic-sequence formulas.",
    "All 22 formula examples and 8 variation examples were checked arithmetically: correct."
   ]
+ },
+ "original_practice": {
+  "note": "Written for the app around the extracted vocabulary; not ETS or recalled questions.",
+  "tc_questions": 62,
+  "tc_by_blanks": {
+   "tc1": 25,
+   "tc2": 23,
+   "tc3": 14
+  },
+  "tc_by_level": {
+   "1": 15,
+   "2": 30,
+   "3": 17
+  },
+  "tc_answer_vocab_used": 115,
+  "rc_passages": 10,
+  "rc_questions": 45,
+  "rc_words_appearing": 49
  }
 }

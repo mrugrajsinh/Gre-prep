@@ -1034,7 +1034,7 @@ var QC_OPTS=['Quantity A is greater.','Quantity B is greater.','The two quantiti
 var Q_ERR=['Concept gap','Set-up or translation','Formula forgotten','Graphing or diagram','Calculation slip','Careless','Skipped or ran out of time'];
 function qdLogs(){return S.quant.filter(function(v){return v.kind==='qdrill';});}
 function qdParts(id){return partsOf(qdLogs(),id);}
-function qdDoneMap(){var d={},L=qdLogs();L.forEach(function(v){if(v.did){var p=partsOf(L,v.did);if(p.a&&p.b)d[v.did]=v;}});return d;}
+function qdDoneMap(){var d={},L=qdLogs();L.forEach(function(v){if(v.did&&!v.qids){var p=partsOf(L,v.did);if(p.a&&p.b)d[v.did]=v;}});return d;}
 function qdNext(){var d=qdDoneMap();for(var i=0;i<S.qdrills.length;i++){if(!d[S.qdrills[i].id])return S.qdrills[i];}return null;}
 function qdStart(d,part){S.qd={d:d,ans:{},done:false,t0:Date.now(),saved:{},mid:{},part:part||null,idx:qRange(d.questions.length,part)};S.tab='quant';S.sub.quant='practice';try{location.hash='quant/practice';}catch(e){}render();window.scrollTo(0,0);}
 function qdNum(x){x=String(x==null?'':x).replace(/[,\s$]/g,'').replace(/−/g,'-');if(!x)return NaN;var m=x.match(/^(-?\d*\.?\d+)\/(-?\d*\.?\d+)$/);if(m)return parseFloat(m[1])/parseFloat(m[2]);return /^-?\d*\.?\d+$/.test(x)?parseFloat(x):NaN;}
@@ -1071,7 +1071,7 @@ function renderQD(){
       el('p',{class:'muted small',style:'margin:0',text:'Ten questions in the official GRE formats: Quantitative Comparison, multiple choice, select all that apply, numeric entry and data tables. Your normal Gregmat parts stay as they are; this is extra exposure to test-style questions.'}));
     if(dl.length)c.append(el('p',{class:'small',style:'margin:0',text:'Done today: '+dl.map(function(v){return 'Drill '+v.day+' ('+v.correct+'/'+v.total+')';}).join(', ')}));
     if(nx)c.append(el('div',{class:'item'},el('span',{class:'muted small',text:'Drill '+nx.day+' · '+nx.questions.length+' questions'}),el('span',{class:'title',text:nx.title})),
-      (qdParts(nx.id).a?el('p',{class:'muted small',style:'margin:0',text:'First 5 questions done on a quick day.'}):null),drillButtons(nx,qdParts(nx.id),qdStart,dl.length));
+      (qdParts(nx.id).a?el('p',{class:'muted small',style:'margin:0',text:'First 5 questions done on a quick day.'}):''),drillButtons(nx,qdParts(nx.id),qdStart,dl.length));
     else c.append(el('p',{class:'muted',style:'margin:0',text:'You have finished every drill in this set. Ask Claude to add the next batch.'}));
     var past=qdLogs().slice().sort(function(a,b){return (a.date||'')<(b.date||'')?1:-1;}).slice(0,8);
     if(past.length){var pl=el('div',{class:'list'},el('h3',{text:'Past drills'}));past.forEach(function(v){pl.append(el('div',{class:'row',style:'justify-content:space-between;align-items:center'},el('span',{class:'small',text:nice(v.date)+' · Drill '+v.day+' · '+v.correct+'/'+v.total}),el('button',{class:'btn small ghost',type:'button',onclick:function(){qdReview(v);}},'Review')));});c.append(pl);}
@@ -1132,11 +1132,11 @@ function renderQD(){
   });
   var foot;
   if(!r.done){
-    foot=el('div',{class:'row',style:'align-items:center'},el('button',{class:'btn',type:'button',onclick:qdSubmit},'Submit drill'),el('span',{class:'muted small',text:'Unanswered questions count as wrong.'}),el('button',{class:'btn ghost small',type:'button',onclick:function(){S.qd=null;renderQD();}},'Leave'));
+    foot=el('div',{class:'row',style:'align-items:center'},el('button',{class:'btn',type:'button',onclick:qdSubmit},'Submit drill'),el('span',{class:'muted small',text:'Unanswered questions count as wrong.'}),el('button',{class:'btn ghost small',type:'button',onclick:function(){S.qd=null;render();}},'Leave'));
   }else{
     var nc=d.questions.filter(function(q,i){return r.idx.indexOf(i)>=0&&qdIsRight(q,r.ans[i]);}).length;
     foot=el('div',{class:'list'},el('div',{class:'row',style:'align-items:baseline'},el('span',{class:'big',text:nc+'/'+r.idx.length}),el('span',{class:'muted small',text:r.secs?('Time: '+fmtTime(r.secs)+' · GRE pace is about 1.75 minutes a question; with your extra time, about 3.5'):''})),
-      el('div',null,el('button',{class:'btn',type:'button',onclick:function(){S.qd=null;renderQD();window.scrollTo(0,0);}},'Done')));
+      el('div',null,el('button',{class:'btn',type:'button',onclick:function(){S.qd=null;render();window.scrollTo(0,0);}},'Done')));
   }
   box.append(el('div',{class:'card'},el('div',{class:'row',style:'justify-content:space-between;align-items:center'},el('span',{class:'muted small',text:'ETS-style drill '+d.day}),r.done?el('span',{class:'chip',text:'Review'}):el('span',{class:'chip',id:'qdTimer',text:fmtTime(Math.floor((Date.now()-r.t0)/1000))})),el('h2',{text:d.title}),qs,foot));
 }
@@ -1154,12 +1154,38 @@ function classifyBox(col,r,qi){
     el('div',null,el('button',{class:'btn small',type:'button',onclick:function(){if(!sel.value){toast('Choose a category.');return;}var u={cat:sel.value,why:ta.value.trim()};if(col==='quant'){u.errType=sel.value;if(ts&&ts.value)u.trap=ts.value;}else u.reason=sel.value;
       patch(col,id,u).then(function(ok){if(ok){r.saved[qi]=sel.value;if(col==='quant')renderQD();else renderTC();}});}},'Save category')));}
 function trapSelect(v){var s=el('select',{'aria-label':'ETS trap'},[el('option',{value:'',text:'(none)'})].concat(((S.qrefFile&&qref().traps)||[]).map(function(t){return el('option',{value:t.id,text:t.trap_name});})));s.value=v||'';return s;}
+
+/* ====================== original TC / RC practice (written for the app, not ETS) ====================== */
+function otcResults(){var res={},order=[];tcLogs().forEach(function(v){if(!v.orig||!v.qres)return;Object.keys(v.qres).forEach(function(id){res[id]=res[id]||[];res[id].push({d:v.date||'',ts:v.ts||0,ok:v.qres[id]});});});
+  Object.keys(res).forEach(function(id){res[id].sort(function(a,b){return a.d<b.d?-1:(a.d>b.d?1:a.ts-b.ts);});});return res;}
+function otcRecent(n){var all=[];tcLogs().forEach(function(v){if(v.orig&&v.qres)Object.keys(v.qres).forEach(function(id){all.push({d:v.date||'',ts:v.ts||0,ok:v.qres[id]});});});
+  all.sort(function(a,b){return a.d<b.d?1:(a.d>b.d?-1:b.ts-a.ts);});var r=all.slice(0,n);return {n:r.length,acc:r.length?Math.round(r.filter(function(x){return x.ok;}).length/r.length*100):null};}
+function adaptLevel(acc,n){if(n<5||acc==null)return 2;return acc>=80?3:(acc>=60?2:1);}
+function otcPick(n,type){var L=(S.otc||[]).filter(function(q){return !type||q.kind===type;}),res=otcResults(),rc=otcRecent(20),lv=adaptLevel(rc.acc,rc.n);
+  var fresh=L.filter(function(q){return !res[q.id];}),wrong=L.filter(function(q){var h=res[q.id];return h&&!h[h.length-1].ok;});
+  function byLv(a){return a.slice().sort(function(x,y){return Math.abs(x.level-lv)-Math.abs(y.level-lv)||Math.random()-0.5;});}
+  var pick=byLv(fresh).slice(0,n);if(pick.length<n)pick=pick.concat(byLv(wrong).slice(0,n-pick.length));if(pick.length<n)pick=pick.concat(byLv(L.filter(function(q){return pick.indexOf(q)<0;})).slice(0,n-pick.length));
+  return {qs:shuffle(pick),lv:lv};}
+function otcStart(type){var p=otcPick(10,type);if(!p.qs.length){toast('No questions loaded yet.');return;}
+  tcStart({id:'otc-'+Date.now(),day:'set',title:'Original TC practice'+(type?' · '+{tc1:'one blank',tc2:'two blanks',tc3:'three blanks'}[type]:'')+' (level '+p.lv+')',questions:p.qs,qb:true,orig:true},null);}
+function otcCard(){
+  var L=S.otc||[],res=otcResults(),seen=Object.keys(res).length,rc=otcRecent(20),lv=adaptLevel(rc.acc,rc.n),bt={};
+  tcLogs().forEach(function(v){if(!v.orig)return;var b=v.byType||{};Object.keys(b).forEach(function(k){var x=bt[k]||[0,0];bt[k]=[x[0]+b[k][0],x[1]+b[k][1]];});});
+  var c=el('div',{class:'card'},el('div',{class:'row',style:'justify-content:space-between;align-items:center'},el('h2',{text:'Text completion practice'}),el('span',{class:'chip warn',text:'Original, not ETS'})),
+    el('p',{class:'small',style:'margin:0',text:L.length+' original one-, two- and three-blank questions written for you around the vocabulary from your 192 TC answers. Answers stay hidden until you submit; misses go to your mistake notebook.'}),
+    tileRow([['Attempted',seen+' / '+L.length],['Recent accuracy',rc.acc==null?'–':rc.acc+'%'],['Next level',['','easier','medium','harder'][lv]]]));
+  Object.keys(bt).forEach(function(k){var p=Math.round(bt[k][0]/bt[k][1]*100);c.append(bar(k+' ('+bt[k][0]+'/'+bt[k][1]+')',p,100,pctClass(p),p+'%'));});
+  c.append(el('div',{class:'row'},el('button',{class:'btn',type:'button',onclick:function(){otcStart(null);}},'Adaptive set (10)'),
+    el('button',{class:'btn ghost small',type:'button',onclick:function(){otcStart('tc1');}},'One blank'),el('button',{class:'btn ghost small',type:'button',onclick:function(){otcStart('tc2');}},'Two blanks'),el('button',{class:'btn ghost small',type:'button',onclick:function(){otcStart('tc3');}},'Three blanks')),
+    el('p',{class:'note',style:'margin:0',text:'Difficulty adapts to your last 20 answers: under 60% gives easier questions, 80% or more gives harder ones. Unseen questions come first, then ones you got wrong.'}));
+  return c;}
+function rcPerf(){var L=rcLogs().slice().sort(function(a,b){return (a.date||'')<(b.date||'')?1:-1;}).slice(0,5),c=0,t=0;L.forEach(function(a){c+=a.correct||0;t+=a.total||0;});return {n:t,acc:t?Math.round(c/t*100):null};}
 /* ---------- TC/SC drills ---------- */
 var TC_REASONS=['Missed a clue word','Vocabulary gap','Wrong sentence logic','Overthought it','Two-blank mismatch','Careless slip'];
 var ROMAN=['i','ii','iii'];
 function tcLogs(){return S.verbal.filter(function(v){return v.kind==='drill';});}
 function tcParts(id){return partsOf(tcLogs(),id);}
-function tcDoneMap(){var d={},L=tcLogs();L.forEach(function(v){if(v.did){var p=partsOf(L,v.did);if(p.a&&p.b)d[v.did]=v;}});return d;}
+function tcDoneMap(){var d={},L=tcLogs();L.forEach(function(v){if(v.did&&!v.qids){var p=partsOf(L,v.did);if(p.a&&p.b)d[v.did]=v;}});return d;}
 function tcNext(){var d=tcDoneMap();for(var i=0;i<S.drills.length;i++){if(!d[S.drills[i].id])return S.drills[i];}return null;}
 function tcStart(d,part){S.tc={d:d,ans:{},done:false,t0:Date.now(),saved:{},mid:{},part:part||null,idx:qRange(d.questions.length,part)};S.tab='verbal';S.sub.verbal='practice';try{location.hash='verbal/practice';}catch(e){}render();window.scrollTo(0,0);}
 function tcIsRight(q,a){a=a||[];if(q.kind==='se'){var x=a.slice().sort();return x.length===2&&x[0]===q.ans[0]&&x[1]===q.ans[1];}return q.ans.every(function(v,i){return a[i]===v;});}
@@ -1185,18 +1211,19 @@ function tcSubmit(){
   var answers={};Object.keys(r.ans).forEach(function(k){answers[k]=r.ans[k].map(function(x){return x==null?-1:x;});});
   var doc={kind:'drill',did:d.id,day:d.day,date:today(),type:d.qb?d.title:('Drill '+d.day+(r.part?' (part '+(r.part==='a'?1:2)+')':'')),part:r.part||null,correct:nc,total:r.idx.length,byType:bt,answers:answers,secs:r.secs};
   if(d.qb)doc.qids=r.idx.map(function(i){return d.questions[i].id;});
+  if(d.orig){doc.orig=true;doc.ts=Date.now();doc.qres={};r.idx.forEach(function(i){doc.qres[d.questions[i].id]=tcIsRight(d.questions[i],r.ans[i]);});}
   d.questions.forEach(function(q,qi){if(r.idx.indexOf(qi)<0||tcIsRight(q,r.ans[qi]))return;var a=r.ans[qi]||[];
     var mine=q.kind==='se'?a.map(function(i){return q.blanks[0][i];}).join(', '):q.blanks.map(function(o,bi){return a[bi]!=null?o[a[bi]]:'(blank)';}).join(', ');
     var right=q.kind==='se'?q.ans.map(function(i){return q.blanks[0][i];}).join(', '):q.blanks.map(function(o,bi){return o[q.ans[bi]];}).join(', ');
     var id='m'+Date.now()+'_'+qi;r.mid[qi]=id;
-    save('verbal',id,{kind:'miss',date:today(),type:q.kind==='se'?'SE':'TC',qid:q.id||(d.id+'#'+(qi+1)),ref:(d.qb?(q.ref||'Imported'):'Drill '+d.day)+' \u00b7 Q'+(qi+1),q:q.text.replace(/___/g,'____'),opts:[],mine:mine,right:right,cat:'',reason:'',why:'',fix:q.explain||'',auto:true});});
+    save('verbal',id,{kind:'miss',date:today(),type:q.kind==='se'?'SE':'TC',orig:!!q.orig,level:q.level||null,qid:q.id||(d.id+'#'+(qi+1)),ref:(d.qb?(q.ref||'Imported'):'Drill '+d.day)+' \u00b7 Q'+(qi+1),q:q.text.replace(/___/g,'____'),opts:[],mine:mine,right:right,cat:'',reason:'',why:'',fix:q.explain||'',auto:true});});
   renderTC();window.scrollTo(0,0);
   save('verbal',null,doc).then(function(ok){
     if(!ok)return;toast('Drill saved: '+nc+'/'+r.idx.length);
     var t=today(),cur=Object.assign({},S.daily[t]||{});if(!cur.t){cur.t=true;cur.date=t;S.daily[t]=cur;save('daily',t,cur);}
   });
 }
-function tcReview(v){var dd=S.drills.filter(function(x){return x.id===v.did;})[0];if(!dd&&v.qids){var mp={};qbItems('verbal').forEach(function(q){mp[q.id]=q;});var qs=v.qids.map(function(id){return mp[id];});if(qs.every(Boolean))dd={id:v.did,day:'set',title:v.type||'Imported questions',questions:qs,qb:true};}if(!dd){toast('That drill is not loaded.');return;}var ans={};Object.keys(v.answers||{}).forEach(function(k){ans[k]=v.answers[k].map(function(x){return x<0?null:x;});});S.tc={d:dd,ans:ans,done:true,secs:v.secs||0,t0:0,saved:{},mid:{},part:v.part||null,idx:qRange(dd.questions.length,v.part)};S.tab='verbal';S.sub.verbal='practice';render();window.scrollTo(0,0);}
+function tcReview(v){var dd=S.drills.filter(function(x){return x.id===v.did;})[0];if(!dd&&v.qids){var mp={};qbItems('verbal').concat(S.otc||[]).forEach(function(q){mp[q.id]=q;});var qs=v.qids.map(function(id){return mp[id];});if(qs.every(Boolean))dd={id:v.did,day:'set',title:v.type||'Imported questions',questions:qs,qb:true,orig:!!v.orig};}if(!dd){toast('That drill is not loaded.');return;}var ans={};Object.keys(v.answers||{}).forEach(function(k){ans[k]=v.answers[k].map(function(x){return x<0?null:x;});});S.tc={d:dd,ans:ans,done:true,secs:v.secs||0,t0:0,saved:{},mid:{},part:v.part||null,idx:qRange(dd.questions.length,v.part)};S.tab='verbal';S.sub.verbal='practice';render();window.scrollTo(0,0);}
 function renderTC(){
   var box=$('#tcBody');if(!box)return;box.textContent='';
   if(!S.drills.length){box.append(el('div',{class:'card muted',text:'Loading TC/SC drills...'}));return;}
@@ -1207,7 +1234,7 @@ function renderTC(){
       el('p',{class:'muted small',style:'margin:0',text:'Ten questions a day in GRE format: one-, two- and three-blank text completions and sentence equivalence. Every blank must be right to score, as on the real test.'}));
     if(dl.length)c.append(el('p',{class:'small',style:'margin:0',text:'Done today: '+dl.map(function(v){return v.type+' ('+v.correct+'/'+v.total+')';}).join(', ')}));
     if(nx){c.append(el('div',{class:'item'},el('span',{class:'muted small',text:'Drill '+nx.day+' · '+nx.questions.length+' questions'}),el('span',{class:'title',text:nx.title})),
-      (tcParts(nx.id).a?el('p',{class:'muted small',style:'margin:0',text:'First 5 questions done on a quick day.'}):null),drillButtons(nx,tcParts(nx.id),tcStart,dl.length));}
+      (tcParts(nx.id).a?el('p',{class:'muted small',style:'margin:0',text:'First 5 questions done on a quick day.'}):''),drillButtons(nx,tcParts(nx.id),tcStart,dl.length));}
     else c.append(el('p',{class:'muted',style:'margin:0',text:'You have finished every drill in this set. Ask Claude to add the next batch.'}));
     var past=tcLogs().slice().sort(function(a,b){return (a.date||'')<(b.date||'')?1:-1;}).slice(0,8);
     if(past.length){var pl=el('div',{class:'list'},el('h3',{text:'Past drills'}));past.forEach(function(v){pl.append(el('div',{class:'row',style:'justify-content:space-between;align-items:center'},el('span',{class:'small',text:nice(v.date)+' · '+v.type+' · '+v.correct+'/'+v.total}),el('button',{class:'btn small ghost',type:'button',onclick:function(){tcReview(v);}},'Review')));});c.append(pl);}
@@ -1217,7 +1244,7 @@ function renderTC(){
   d.questions.forEach(function(q,qi){
     if(r.idx.indexOf(qi)<0)return;
     var a=r.ans[qi]||[],ok=r.done&&tcIsRight(q,a),card=el('div',{class:'item'});
-    card.append(el('div',{class:'head'},el('span',{class:'muted small',text:'Question '+(qi+1)+' of '+d.questions.length+' · '+q.type}),r.done?el('span',{class:'chip '+(ok?'good':'bad'),text:ok?'Correct':'Incorrect'}):null));
+    card.append(el('div',{class:'head'},el('span',{class:'muted small',text:'Question '+(qi+1)+' of '+d.questions.length+' · '+q.type+(q.orig?' \u00b7 original practice, not ETS':'')}),r.done?el('span',{class:'chip '+(ok?'good':'bad'),text:ok?'Correct':'Incorrect'}):null));
     if(q.kind==='se')card.append(el('p',{class:'muted small',style:'margin:0',text:'Select the two answers that complete the sentence and give it the same meaning.'}));
     card.append(tcSentence(q,a,r.done&&q.kind!=='se'));
     q.blanks.forEach(function(opts,bi){
@@ -1245,7 +1272,7 @@ function renderTC(){
   var foot;
   if(!r.done){
     var answered=d.questions.filter(function(q,i){if(r.idx.indexOf(i)<0)return false;var a=r.ans[i]||[];return q.kind==='se'?a.length===2:q.blanks.every(function(b,bi){return a[bi]!=null;});}).length;
-    foot=el('div',{class:'row',style:'align-items:center'},el('button',{class:'btn',type:'button',onclick:tcSubmit},'Submit drill'),el('span',{class:'muted small',text:answered+' of '+r.idx.length+' answered'}),el('button',{class:'btn ghost small',type:'button',onclick:function(){S.tc=null;renderTC();}},'Leave'));
+    foot=el('div',{class:'row',style:'align-items:center'},el('button',{class:'btn',type:'button',onclick:tcSubmit},'Submit drill'),el('span',{class:'muted small',text:answered+' of '+r.idx.length+' answered'}),el('button',{class:'btn ghost small',type:'button',onclick:function(){S.tc=null;render();}},'Leave'));
   }else{
     var nc=d.questions.filter(function(q,i){return r.idx.indexOf(i)>=0&&tcIsRight(q,r.ans[i]);}).length,seen={},words=[];
     d.questions.forEach(function(q){q.blanks.forEach(function(o){o.forEach(function(w){var b=S.bank.get(String(w).toLowerCase());if(b&&!seen[b.w]){seen[b.w]=1;words.push(b);}});});});
@@ -1253,7 +1280,7 @@ function renderTC(){
     words.forEach(function(b){var inW=S.words.some(function(w){return (w.word||'').toLowerCase()===b.w;});chips.append(el('button',{type:'button','aria-pressed':inW?'true':'false',title:b.m||'',onclick:function(){addWord(b.w,b.m||'','','',b.src||'').then(function(ok2){if(ok2)toast(b.w+' added to your weak bucket');});}},b.w+(inW?' ✓':' +')));});
     foot=el('div',{class:'list'},el('div',{class:'row',style:'align-items:baseline'},el('span',{class:'big',text:nc+'/'+r.idx.length}),el('span',{class:'muted small',text:r.secs?('Time: '+fmtTime(r.secs)):''})),
       words.length?el('div',{class:'list'},el('h3',{text:'Words in this drill'}),el('p',{class:'muted small',style:'margin:0',text:'Tap any word you did not know to add it to your weak bucket.'}),chips):null,
-      el('div',null,el('button',{class:'btn',type:'button',onclick:function(){S.tc=null;renderTC();window.scrollTo(0,0);}},'Done')));
+      el('div',null,el('button',{class:'btn',type:'button',onclick:function(){S.tc=null;render();window.scrollTo(0,0);}},'Done')));
   }
   box.append(el('div',{class:'card'},el('div',{class:'row',style:'justify-content:space-between;align-items:center'},el('span',{class:'muted small',text:'Drill '+d.day}),r.done?el('span',{class:'chip',text:'Review'}):el('span',{class:'chip',id:'tcTimer',text:fmtTime(Math.floor((Date.now()-r.t0)/1000))})),el('h2',{text:d.title}),qs,foot));
 }
@@ -1280,7 +1307,8 @@ function fmtTime(s){var m=Math.floor(s/60),r=s%60;return m+':'+pad(r);}
 var RC_TARGET=2;
 function rcLogs(){return S.articles.filter(function(a){return a.kind==='rc';});}
 function rcDoneMap(){var d={};rcLogs().forEach(function(a){if(a.pid)d[a.pid]=a;});return d;}
-function rcNextPassage(){var d=rcDoneMap();for(var i=0;i<S.passages.length;i++){if(!d[S.passages[i].id])return S.passages[i];}return null;}
+function rcNextPassage(){var d=rcDoneMap(),left=S.passages.filter(function(p){return !d[p.id];});if(!left.length)return null;var pf=rcPerf(),want=adaptLevel(pf.acc,pf.n),LV={Short:1,Argument:1,Medium:2,Long:3,Hard:3};
+  return left.slice().sort(function(a,b){return Math.abs((LV[a.level]||2)-want)-Math.abs((LV[b.level]||2)-want)||a.day-b.day;})[0];}
 function rcSentences(p){var out=[];p.paras.forEach(function(par){par.forEach(function(s){out.push(s);});});return out;}
 function rcIsRight(q,a){a=(a||[]).slice().sort();var b=q.answer.slice().sort();return a.length===b.length&&a.every(function(x,i){return x===b[i];});}
 function rcText(t){var sp=el('span');String(t).split('**').forEach(function(part,i){sp.append(i%2?el('strong',{text:part}):document.createTextNode(part));});return sp;}
@@ -1307,7 +1335,11 @@ function rcSubmit(){
   var byType={},nc=0,missed=[];
   p.questions.forEach(function(q,i){var ok=rcIsRight(q,r.ans[i]);if(ok)nc++;else missed.push(q.type);var t=byType[q.type]||[0,0];byType[q.type]=[t[0]+(ok?1:0),t[1]+1];});
   var answers={};Object.keys(r.ans).forEach(function(k){answers[k]=r.ans[k];});
-  var doc={kind:'rc',pid:p.id,day:p.day,date:today(),title:p.title,source:'GRE practice · '+p.level+' · '+p.topic,score:Math.round(nc/p.questions.length*20)/2,correct:nc,total:p.questions.length,secs:r.secs,answers:answers,byType:byType,feedback:missed.length?'Missed: '+missed.join(', '):'All correct'};
+  var sents=rcSentences(p);p.questions.forEach(function(q,i){if(rcIsRight(q,r.ans[i]))return;var a=r.ans[i]||[],sel=q.kind==='select';
+    var opts=sel?[]:q.options.map(function(o){return o.t;}),mine=sel?a.map(function(k){return sents[k]||'';}).join(' / '):a.map(function(k){return LETTERS[k];}).sort().join(','),right=sel?q.answer.map(function(k){return sents[k];}).join(' / '):q.answer.map(function(k){return LETTERS[k];}).join(', ');
+    save('verbal','m'+Date.now()+'_rc'+i,{kind:'miss',date:today(),type:'RC',rcType:q.type,orig:!!p.orig,qid:p.id+'#'+(i+1),ref:(p.orig?'Original practice passage (not ETS)':'Practice passage '+p.day)+' \u00b7 '+p.title+' \u00b7 Q'+(i+1),
+      q:'['+p.title+'] '+q.prompt,opts:opts,ans:sel?[]:q.answer.map(function(k){return LETTERS[k];}),right:right,mine:mine||'(no answer)',cat:'',reason:'',why:'',fix:q.explain||'',auto:true});});
+  var doc={kind:'rc',pid:p.id,day:p.day,date:today(),title:p.title,orig:!!p.orig,level:p.level,source:'GRE practice · '+p.level+' · '+p.topic,score:Math.round(nc/p.questions.length*20)/2,correct:nc,total:p.questions.length,secs:r.secs,answers:answers,byType:byType,feedback:missed.length?'Missed: '+missed.join(', '):'All correct'};
   renderRC();window.scrollTo(0,0);
   save('articles',null,doc).then(function(ok){
     if(!ok)return;toast('Score saved: '+nc+'/'+p.questions.length);
@@ -1325,7 +1357,7 @@ function renderRC(){
       el('p',{class:'muted small',style:'margin:0',text:'Two to three GRE-style passages a day. Read it, answer every question, then submit. Your score is saved here automatically, with an explanation for every option.'}));
     if(dl.length)c.append(el('p',{class:'small',style:'margin:0',text:'Done today ('+dl.length+' of 2–3): '+dl.map(function(a){return a.title+' ('+a.correct+'/'+a.total+')';}).join(', ')}));
     if(nx){
-      c.append(el('div',{class:'item'},el('span',{class:'muted small',text:'Passage '+nx.day+' · '+nx.level+' · '+nx.topic}),el('span',{class:'title',text:nx.title}),el('span',{class:'muted small',text:(nx.level==='Argument'?'Short argument':nx.words+' words')+' · '+nx.questions.length+' questions'})),
+      c.append(el('div',{class:'item'},el('span',{class:'muted small',text:(nx.orig?'Original practice passage (not ETS)':'Practice passage '+nx.day)+' · '+nx.level+' · '+nx.topic+' · chosen for your recent accuracy'}),el('span',{class:'title',text:nx.title}),el('span',{class:'muted small',text:(nx.level==='Argument'?'Short argument':nx.words+' words')+' · '+nx.questions.length+' questions'})),
         el('div',null,el('button',{class:'btn',type:'button',onclick:function(){rcStart(nx);}},dl.length?'Do another passage':'Start today’s passage')));
     }else c.append(el('p',{class:'muted',style:'margin:0',text:'You have finished every passage in this set. Ask Claude to add the next batch.'}));
     box.append(c);return;
@@ -1333,7 +1365,7 @@ function renderRC(){
   var p=r.p,sents=rcSentences(p),selQ=-1,L='ABCDE';
   p.questions.forEach(function(q,i){if(q.kind==='select')selQ=i;});
   var head=el('div',{class:'row',style:'justify-content:space-between;align-items:center'},
-    el('span',{class:'muted small',text:'Passage '+p.day+' · '+p.level+' · '+p.topic}),
+    el('span',{class:'muted small',text:(p.orig?'Original practice passage (not ETS)':'Practice passage '+p.day)+' · '+p.level+' · '+p.topic}),
     r.done?el('span',{class:'chip',text:'Review'}):el('span',{class:'chip',id:'rcTimer',text:fmtTime(Math.floor((Date.now()-r.t0)/1000))}));
   var art=el('div',{class:'passage'}),gi=0;
   p.paras.forEach(function(par){
@@ -1394,7 +1426,7 @@ function renderRC(){
   }
   box.append(el('div',{class:'card'},head,el('h2',{text:p.title}),art),el('div',{class:'card'},el('h2',{text:r.done?'Results':'Questions'}),qs,foot));
 }
-function loadPassages(){fetch('passages.json').then(function(r){return r.ok?r.json():[];}).then(function(list){S.passages=Array.isArray(list)?list.sort(function(a,b){return a.day-b.day;}):[];schedule();}).catch(function(){});}
+function loadPassages(){Promise.all([fetch('passages.json').then(function(r){return r.ok?r.json():[];}).catch(function(){return [];}),fetch('rc_original.json').then(function(r){return r.ok?r.json():[];}).catch(function(){return [];})]).then(function(z){var list=(z[0]||[]).concat(z[1]||[]);S.passages=list.sort(function(a,b){return a.day-b.day;});schedule();}).catch(function(){});}
 
 /* ---------- flashcards ---------- */
 function deckWords(){var out=[];S.fileBank.forEach(function(x){out.push(x);});return out;}
@@ -1418,10 +1450,10 @@ function catOfTopic(t){if(!t)return 'Arithmetic';if(QCAT10.indexOf(t)>=0)return 
   if(/data|graph|chart|table/.test(l))return 'Data Interpretation';if(/stat|mean|median|deviat|quartile|percentile|average/.test(l))return 'Statistics';
   if(/triang|circle|polygon|angle|area|volume|geometr|cylinder|square|rectang/.test(l))return 'Geometry';if(/word|rate|work|mixture|interest|profit|age/.test(l))return 'Word Problems';
   if(/number|prime|divis|remainder|integer|factor|odd|even|digit/.test(l))return 'Number Properties';if(/equation|algebra|quadratic|inequal|function|absolute/.test(l))return 'Algebra';return 'Arithmetic';}
-var PLAN_ACTS=[['vm','Master vocabulary'],['vp','Synonym pairs'],['vw','Weak & due word revision'],['vn','Pending vocabulary'],['f','Quant formulas & rules'],['qc','Quant concept revision'],['x','Verbal: 2 ETS-style sections'],['y','Quant: 2 ETS-style sections'],['r','Mistake review & reattempts']];
+var PLAN_ACTS=[['vm','Master vocabulary'],['vp','Synonym pairs'],['vw','Weak & due word revision'],['vn','Pending vocabulary'],['tc','Verbal: text completion practice'],['rc','Verbal: reading passages'],['f','Quant formulas & rules'],['qc','Quant concept revision'],['x','Verbal: 2 ETS-style sections'],['y','Quant: 2 ETS-style sections'],['r','Mistake review & reattempts']];
 DAILY=PLAN_ACTS;
 function nz(v,d){v=parseInt(v,10);return isNaN(v)?d:v;}
-function planCfg(){var p=S.meta.plan||{};return {start:p.start||'2026-12-02',days:Math.max(5,nz(p.days,30)),exam:p.exam||'2027-01-05',master:nz(p.master,100),pair:nz(p.pair,15),pend:nz(p.pend,10),weakCap:nz(p.weakCap,30),revCap:nz(p.revCap,60),formula:nz(p.formula,15),concepts:nz(p.concepts,1),taper:p.taper!==false};}
+function planCfg(){var p=S.meta.plan||{};return {start:p.start||'2026-12-02',days:Math.max(5,nz(p.days,30)),exam:p.exam||'2027-01-05',master:nz(p.master,100),pair:nz(p.pair,15),pend:nz(p.pend,10),weakCap:nz(p.weakCap,30),revCap:nz(p.revCap,60),formula:nz(p.formula,15),concepts:nz(p.concepts,1),tcN:nz(p.tcN,10),rcN:nz(p.rcN,1),taper:p.taper!==false};}
 function dBetween(a,b){var x=a.split('-'),y=b.split('-');return Math.round((new Date(+y[0],+y[1]-1,+y[2])-new Date(+x[0],+x[1]-1,+x[2]))/864e5);}
 function dayNo(d){return dBetween(planCfg().start,d||today())+1;}
 function phaseOf(n){var D=planCfg().days;if(n<1)return 'Before the plan';if(n>D)return 'After the plan';if(n>D-5)return 'Final review';if(n>D-10)return 'Consolidate';return 'Build';}
@@ -1644,7 +1676,7 @@ var PAIR_N=15,PEND_N=10;
 function masterPos(){return parseInt((S.meta.masterpos||{}).a,10)||0;}
 function pairPos(){return parseInt((S.meta.pairpos||{}).a,10)||0;}
 function loadJSON(file,key){fetch(file).then(function(r){return r.ok?r.json():[];}).then(function(l){S[key]=Array.isArray(l)?l:[];schedule();}).catch(function(){S[key]=[];schedule();});}
-function loadVocabExtra(){loadJSON('master.json','master');loadJSON('pairs.json','pairs');loadJSON('se_explain.json','se');loadJSON('confusion.json','conf');loadJSON('ctxwords.json','ctx');loadJSON('formulas.json','formulasMine');fetch('quant_ref.json').then(function(r){return r.ok?r.json():{};}).then(function(o){S.qrefFile=o||{};schedule();}).catch(function(){S.qrefFile={};schedule();});}
+function loadVocabExtra(){loadJSON('master.json','master');loadJSON('pairs.json','pairs');loadJSON('se_explain.json','se');loadJSON('confusion.json','conf');loadJSON('ctxwords.json','ctx');loadJSON('formulas.json','formulasMine');loadJSON('tc_original.json','otc');fetch('quant_ref.json').then(function(r){return r.ok?r.json():{};}).then(function(o){S.qrefFile=o||{};schedule();}).catch(function(){S.qrefFile={};schedule();});}
 
 /* ====================== Vocabulary > Pair practice ====================== */
 function ppBuild(n){
@@ -2142,6 +2174,9 @@ function actsFor(){
   rows.forEach(function(r){A.push({k:r.k,t:PLAN_ACTS.filter(function(p){return p[0]===r.k;})[0][1],p:r.p,g:r.g,paused:!!r.paused&&r.g===0,sub:r.sub,go:function(){cdRun(sessionItems(r.which),r.name);}});});
   var fd=vsOf(dd,'f').a,fl=dueFormulas().length+(S.formulas||[]).filter(function(f){return !srsGet('f',f.id);}).length;
   A.push({k:'f',t:'Quant formulas & rules',p:fd,g:fd+Math.max(0,Math.min(T.formula-fd,fl)),sub:dueFormulas().length+' due · '+(S.formulas||[]).filter(function(f){return srsMastered(srsGet('f',f.id));}).length+' of '+(S.formulas||[]).length+' mastered',go:function(){cdRun(formulaSession(null),'Formula revision');}});
+  var tcq=0;logsOn(tcLogs(),t).forEach(function(v){tcq+=v.total||0;});var P0=planCfg(),otr=otcRecent(20),rcp=rcPerf();
+  A.push({k:'tc',t:'Verbal: text completion practice',p:tcq,g:P0.tcN,sub:'Original questions, adaptive'+(otr.acc!=null?' \u00b7 recent '+otr.acc+'%':''),go:function(){go('verbal','practice');}});
+  A.push({k:'rc',t:'Verbal: reading passages',p:logsOn(rcLogs(),t).length,g:P0.rcN,sub:'Passage chosen for your level'+(rcp.acc!=null?' \u00b7 recent '+rcp.acc+'%':''),go:function(){go('verbal','rc');}});
   var kd=vsOf(dd,'k').a;A.push({k:'qc',t:'Quant concept revision',p:kd,g:Math.max(T.concepts,kd),sub:'Lesson + self-check'+(qref().concepts.length?' \u00b7 next: '+catOfTopic((conceptQueue()[0]||{}).topic_group):''),go:function(){S.qlearn=null;go('quant','learn');}});
   var vx=sects('V').filter(function(d){return d.date===t;}).length+logsOn(tcLogs(),t).length,qx=sects('Q').filter(function(d){return d.date===t;}).length+logsOn(qdLogs(),t).length;
   A.push({k:'x',t:'Verbal: 2 ETS-style sections',p:vx,g:2,sub:fin?'Final days: timed, full sections':'Log each section (score + wrong answers) in Verbal > ETS sections; app drills count too',go:function(){go('verbal','ets');}});
@@ -2254,8 +2289,9 @@ function planSettings(){
     el('div',{class:'row'},el('label',null,'Plan start (day 1)',inp('start','date',P.start)),el('label',null,'Plan length (days)',inp('days','number',P.days)),el('label',null,'GRE date',inp('exam','date',P.exam))),
     el('div',{class:'row'},el('label',null,'Master words / day',inp('master','number',P.master)),el('label',null,'Synonym pairs / day',inp('pair','number',P.pair)),el('label',null,'Pending words / day',inp('pend','number',P.pend))),
     el('div',{class:'row'},el('label',null,'Weak words cap / day',inp('weakCap','number',P.weakCap)),el('label',null,'Due reviews cap / day',inp('revCap','number',P.revCap)),el('label',null,'Formula cards / day',inp('formula','number',P.formula)),el('label',null,'Quant concepts / day',inp('concepts','number',P.concepts))),
+    el('div',{class:'row'},el('label',null,'TC questions / day',inp('tcN','number',P.tcN)),el('label',null,'RC passages / day',inp('rcN','number',P.rcN))),
     el('label',{style:'flex-direction:row;align-items:center;gap:8px'},tp,'Taper new words (half in days 21–25, none in the last 5)'),
-    el('div',null,el('button',{class:'btn',type:'button',onclick:function(){var u={taper:tp.checked};['start','exam'].forEach(function(k){if(f[k].value)u[k]=f[k].value;});['days','master','pair','pend','weakCap','revCap','formula','concepts'].forEach(function(k){var v=parseInt(f[k].value,10);if(!isNaN(v)&&v>=0)u[k]=v;});savePlan(u).then(function(ok){if(ok)toast('Settings saved');render();});}},'Save settings')));}
+    el('div',null,el('button',{class:'btn',type:'button',onclick:function(){var u={taper:tp.checked};['start','exam'].forEach(function(k){if(f[k].value)u[k]=f[k].value;});['days','master','pair','pend','weakCap','revCap','formula','concepts','tcN','rcN'].forEach(function(k){var v=parseInt(f[k].value,10);if(!isNaN(v)&&v>=0)u[k]=v;});savePlan(u).then(function(ok){if(ok)toast('Settings saved');render();});}},'Save settings')));}
 
 /* ---------- dashboard ---------- */
 function renderDash(){
@@ -2274,7 +2310,8 @@ function renderDash(){
   S.verbal.forEach(function(v){if(v.kind==='set'&&v.total){var k=v.type==='SE'?'Sentence equivalence':(v.type==='RC'?'Reading comprehension':(v.type==='TC'?'TC (book sets)':'TC + SE (book sets)'));var x=bt[k]||[0,0];bt[k]=[x[0]+v.correct,x[1]+v.total];}});
   rcLogs().forEach(function(a){var x=bt['Reading comprehension']||[0,0];bt['Reading comprehension']=[x[0]+(a.correct||0),x[1]+(a.total||0)];});
   var rcT=logsOn(rcLogs(),t).length,vsT=sects('V').filter(function(x){return x.date===t;});
-  vb.append(tileRow([['TC questions today',tT.tc],['SE questions today',tT.se],['RC passages today',rcT],['ETS sections today',vsT.length],['Context words today',vsOf(dd,'r').a]]));
+  var oR=otcRecent(1000),rP=rcLogs(),rc1=0,rc2=0;rP.forEach(function(a){rc1+=a.correct||0;rc2+=a.total||0;});
+  vb.append(tileRow([['TC questions today',tT.tc],['SE questions today',tT.se],['RC passages today',rcT],['ETS sections today',vsT.length],['TC accuracy (original set)',oR.acc==null?'\u2013':oR.acc+'% of '+oR.n],['RC accuracy',rc2?Math.round(rc1/rc2*100)+'% of '+rc2:'\u2013']]));
   var ks=Object.keys(bt).filter(function(k){return bt[k][1];}).sort(function(a,b){return bt[a][0]/bt[a][1]-bt[b][0]/bt[b][1];});
   if(ks.length){vb.append(el('h3',{text:'Accuracy by question type'}));ks.forEach(function(k){var p=Math.round(bt[k][0]/bt[k][1]*100);vb.append(bar(k+' ('+bt[k][1]+')',p,100,pctClass(p),p+'%'));});}
   else vb.append(el('p',{class:'muted small',style:'margin:0',text:'Accuracy by type appears after your first TC/SE drill or RC passage.'}));
@@ -2341,7 +2378,7 @@ function render(){
   else if(tab==='vocab')renderVocab();
   else if(tab==='mistakes')renderMistakes();
   else if(tab==='plan')renderPlan();
-  else if(tab==='verbal'){if(sub==='practice'){renderTC();if(!S.tc){$('#tcBody').append(qbCard('verbal'));}}else if(sub==='se')renderSE();else if(sub==='words')renderCtx();else if(sub==='rc')renderArticles();else renderVerbal();}
+  else if(tab==='verbal'){if(sub==='practice'){renderTC();if(!S.tc){var tb=$('#tcBody');tb.insertBefore(otcCard(),tb.firstChild);tb.append(qbCard('verbal'));}}else if(sub==='se')renderSE();else if(sub==='words')renderCtx();else if(sub==='rc')renderArticles();else renderVerbal();}
   else if(tab==='quant'){if(sub==='topics')renderQTopics();else if(sub==='learn')renderLearn();else if(sub==='traps')renderTraps();else if(sub==='perf')renderQPerf();else if(sub==='formulas')renderFormulas();else if(sub==='practice'){renderQD();if(!S.qd)$('#qdBody').append(qbCard('quant'));}else renderQuant();}
 }
 
