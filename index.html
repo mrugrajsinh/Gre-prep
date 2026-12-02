@@ -1483,7 +1483,8 @@ function vocabCounts(){
   return c;}
 
 /* ---------- card items ---------- */
-function mkMaster(o){var x=o.x;return {kind:'master',st:'m',key:String(x.w).toLowerCase(),w:x.w,m:x.m,tag:[x.p,x.t].filter(Boolean).join(' · '),src:'Master list',li:o.li,isNew:true};}
+function posName(p){var m={adj:'adjective',n:'noun',v:'verb',adv:'adverb',prep:'preposition',conj:'conjunction'};p=String(p||'').trim().toLowerCase().replace(/\.$/,'');return m[p]||p;}
+function mkMaster(o){var x=o.x;return {kind:'master',st:'m',key:String(x.w).toLowerCase(),w:x.w,m:x.m,tag:posName(x.p),lines:x.t?[['Theme',x.t]]:null,src:'Master list',li:o.li,isNew:true};}
 function mkPend(o){var x=o.x;return Object.assign({},x,{kind:'bank',st:'b',key:String(x.w).toLowerCase(),li:o.li,isNew:true});}
 function pairOpts(x){var o=[x.b];String(x.t||'').split('/').forEach(function(t){t=t.trim();if(t&&o.indexOf(t)<0&&t!==x.a)o.push(t);});var L=S.pairs||[],g=0;while(o.length<5&&g<80&&L.length){g++;var y=L[Math.floor(Math.random()*L.length)],c=Math.random()<0.5?y.a:y.b;if(o.indexOf(c)<0&&c!==x.a)o.push(c);}return shuffle(o);}
 function mkPair(x,li){var rec=srsGet('p',pairKey(x));return {kind:'pair',st:'p',key:pairKey(x),w:x.a,a:x.a,b:x.b,m:x.m,trap:x.t?(x.t+(x.tm?' – '+x.tm:'')):'',pair:[x.a,x.b],src:'Synonym pairs',li:li,isNew:!rec,se:seFor(li),opts:pairOpts(x)};}
@@ -1491,7 +1492,7 @@ function mkWeak(w){var c=wkCard(w);c.kind='weak';return c;}
 function mkCtx(c){var gm=c.general_meaning_if_different||'';return {kind:'ctx',st:'r',key:String(c.word).toLowerCase(),w:c.word,m:c.meaning_in_passage||'',gm:(/^same/i.test(gm)?'':gm),rel:c.confusing_synonym_or_related_word||'',dist:(c.tc_distinctions||[]).join(' '),tag:c.src==='TC'?'TC answer word':(c.src==='RC+TC'?'RC passage + TC answer word':'RC passage word'),src:'Words in context',isNew:!srsGet('r',String(c.word).toLowerCase())};}
 function mkFormula(f){return {kind:'formula',st:'f',key:f.id,w:f.front,m:f.back,trap:f.trap,lines:f.lines||null,tag:f.cat+(f.core?' \u00b7 from the papers':''),src:'Formulas',isNew:!srsGet('f',f.id)};}
 function mkRev(o){var w=o.k,x;
-  if(o.st==='m'){x=masterMap().get(w);if(!x)return null;return {kind:'review',st:'m',key:w,w:x.w,m:x.m,tag:[x.p,x.t].filter(Boolean).join(' · '),src:'Master list',isNew:false};}
+  if(o.st==='m'){x=masterMap().get(w);if(!x)return null;return {kind:'review',st:'m',key:w,w:x.w,m:x.m,tag:posName(x.p),lines:x.t?[['Theme',x.t]]:null,src:'Master list',isNew:false};}
   if(o.st==='b'){x=S.bank.get(w);if(!x)return null;return Object.assign({},x,{kind:'review',st:'b',key:w,isNew:false});}
   if(o.st==='r'){x=ctxMap().get(w);if(!x)return null;var c=mkCtx(x);c.kind='review';c.isNew=false;return c;}
   return null;}
