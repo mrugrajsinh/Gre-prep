@@ -754,7 +754,7 @@ function catItems(cat){var out=[],L=S.pairs||[],pk=mapOf('pk',L,function(x){retu
     if(st==='p'){var x=pk.get(o.k);if(!x)return;w=x.a+' / '+x.b;m=x.m;}else m=meanOf(o.k);
     out.push({st:st,k:o.k,w:w,m:m,stream:SN[st],last:o.r.last||'',due:due,r:o.r});});});
   return out.sort(function(a,b){return (a.due||'9')<(b.due||'9')?-1:((a.due||'9')>(b.due||'9')?1:(a.w<b.w?-1:1));});}
-function catCard(o){if(o.st==='p'){var L=S.pairs||[],x=mapOf('pk',L,function(y){return pairKey(y);}).get(o.k);return x?mkPair(x,L.indexOf(x)):null;}return mkRev({st:o.st,k:o.k});}
+function catCard(o){var c;if(o.st==='p'){var L=S.pairs||[],x=mapOf('pk',L,function(y){return pairKey(y);}).get(o.k);c=x?mkPair(x,L.indexOf(x)):null;}else c=mkRev({st:o.st,k:o.k});if(c)c.repeat=true;return c;}
 function renderCatList(cat){
   var list=$('#wList');list.textContent='';var t=today(),q=(S.wq||'').trim().toLowerCase(),all=catItems(cat),due=all.filter(function(o){return o.due&&o.due<=t;});
   var info={x:['Missed','Items you answered "Didn\u2019t know" (or picked the wrong partner). Each comes back 3 days after you missed it, inside its own Today activity (master, pairs, context or pending).'],
@@ -1518,7 +1518,7 @@ function catOfTopic(t){if(!t)return 'Arithmetic';if(QCAT10.indexOf(t)>=0)return 
   if(/data|graph|chart|table/.test(l))return 'Data Interpretation';if(/stat|mean|median|deviat|quartile|percentile|average/.test(l))return 'Statistics';
   if(/triang|circle|polygon|angle|area|volume|geometr|cylinder|square|rectang/.test(l))return 'Geometry';if(/word|rate|work|mixture|interest|profit|age/.test(l))return 'Word Problems';
   if(/number|prime|divis|remainder|integer|factor|odd|even|digit/.test(l))return 'Number Properties';if(/equation|algebra|quadratic|inequal|function|absolute/.test(l))return 'Algebra';return 'Arithmetic';}
-var PLAN_ACTS=[['vm','Master vocabulary'],['vp','GRE synonym pairs'],['vx','Words in context'],['vc','Confusing words'],['vw','Earlier weak words (GregMat)'],['vn','Pending vocabulary'],['f','Quant formulas & rules'],['qc','Quant concept revision'],['y','Quant practice: 2 sections'],['x','Verbal practice: 2 sections'],['r','Mistake review & reattempts']];
+var PLAN_ACTS=[['vm','Master vocabulary'],['vp','GRE synonym pairs'],['vx','Words in context'],['vc','Confusing words'],['vr','Missed & partial revision'],['vw','Earlier weak words (GregMat)'],['vn','Pending vocabulary'],['f','Quant formulas & rules'],['qc','Quant concept revision'],['y','Quant practice: 2 sections'],['x','Verbal practice: 2 sections'],['r','Mistake review & reattempts']];
 var PLAN_OLD=[['x','Verbal: 2 ETS-style sections'],['y','Quant: 2 ETS-style sections'],['r','Mistake review & reattempts']];
 DAILY=PLAN_ACTS;
 function nz(v,d){v=parseInt(v,10);return isNaN(v)?d:v;}
@@ -1540,7 +1540,7 @@ function srsNext(base,g){var r=Object.assign({lv:0,r:0,p:0,x:0,first:today()},ba
   else if(g==='r'){r.lv=Math.min((r.lv||0)+1,5);r.r++;}
   else if(g==='p'){r.lv=0;r.p++;}
   else{r.lv=0;r.x++;}
-  r.last=t;r.g=g;r.due=effDue(r);return r;}
+  if(!base)r.fg=g;r.last=t;r.g=g;r.due=effDue(r);return r;}
 function srsCat(r){if(!r)return null;if(r.kn)return 'r';var g=r.g;if(!g)g=(r.lv||0)>=1?'r':((r.x||0)>0&&!(r.p||0)?'x':((r.p||0)>0&&!(r.x||0)?'p':'x'));return g==='k'?'r':g;}
 var CAT_DAYS={x:3,p:5};
 function effDue(r){if(!r||r.kn)return '';var c=srsCat(r),last=r.last||r.first||today();if(c==='x'||c==='p')return addDays(last,CAT_DAYS[c]);var n=Math.max(1,r.r||1);return addDays(last,n<=1?21:(n===2?45:90));}
@@ -1606,21 +1606,20 @@ function formulaSession(cat){var T=targetsFor(),d=dToday(),due=dueFormulas().map
   var want=cat?Math.max(10,due.length):Math.max(0,T.formula-vsOf(d,'f').a);
   return due.concat(fresh).slice(0,Math.max(want,cat?due.length+10:due.length)).map(mkFormula);}
 function dueOf2(st,ws){return sortDue(dueOf(st,st!=='p',ws||{})).sort(function(a,b){return (b.r.x||0)-(a.r.x||0);});}
+function dueOf2(st,ws){return sortDue(dueOf(st,st!=='p',ws||{})).sort(function(a,b){return (srsCat(a.r)==='x'?0:1)-(srsCat(b.r)==='x'?0:1);});}
+function revItems(only){var L=S.pairs||[],idx=mapOf('pk',L,function(x){return pairKey(x);}),out=[];
+  ['m','p','r','b'].forEach(function(st){if(only&&only!==st)return;dueOf(st,st!=='p',{}).forEach(function(o){var c;if(st==='p'){var x=idx.get(o.k);c=x?mkPair(x,L.indexOf(x)):null;}else c=mkRev(o);if(c){c.repeat=true;c.cat=srsCat(o.r);c.dueOn=o.r.due;out.push(c);}});});
+  return out.sort(function(a,b){return (a.cat==='x'?0:1)-(b.cat==='x'?0:1)||((a.dueOn||'')<(b.dueOn||'')?-1:1);});}
 function sessionItems(which){
-  var T=targetsFor(),d=dToday(),ws=weakSet(),fin=T.f===0,L=S.pairs||[],out=[];
+  var T=targetsFor(),d=dToday(),ws=weakSet();
   if(which==='weak')return todayWeak().map(mkWeak);
-  if(which==='master'){var left=Math.max(0,T.master-vsOf(d,'m').a-vsOf(d,'mw').a),mw=dueMasterWeak().map(mkWeak).slice(0,left);left-=mw.length;var due=dueOf2('m',ws).map(mkRev).filter(Boolean).slice(0,left);left-=due.length;
-    var nleft=Math.max(0,Math.min(left,T.newMaster-vsOf(d,'m').n)),nm=newMaster(nleft,ws).map(mkMaster);if(S.cd.shuffle)nm=shuffle(nm);return mw.concat(due,nm);}
-  if(which==='pair'){var lp=Math.max(0,T.pair-vsOf(d,'p').n),idx=mapOf('pk',L,function(x){return pairKey(x);});
-    var dp=duePairs().map(function(o){var x=idx.get(o.k);return x?mkPair(x,L.indexOf(x)):null;}).filter(Boolean);
-    if(fin){var weakP=srsAll('p').filter(function(o){return !srsMastered(o.r)&&(o.r.due||'')>today();}).sort(function(a,b){return (b.r.x||0)-(a.r.x||0);}).map(function(o){var x=idx.get(o.k);return x?mkPair(x,L.indexOf(x)):null;}).filter(Boolean);dp=dp.concat(weakP);}
-    var np=newPairs(fin?Math.max(0,lp-dp.length):lp).map(function(o){return mkPair(o.x,o.li);});return dp.concat(np);}
-  if(which==='ctx'){var lc=Math.max(0,T.ctxN-vsOf(d,'r').a),dc=dueOf2('r',ws).map(mkRev).filter(Boolean);
-    var fresh=(S.ctx||[]).filter(function(c){var k=String(c.word).toLowerCase();return !srsGet('r',k)&&!ws[k];}).sort(function(a,b){return (/^A/.test(b.priority_tier||'')?1:0)-(/^A/.test(a.priority_tier||'')?1:0)||(b.paper_frequency||0)-(a.paper_frequency||0);});
-    if(fin)fresh=fresh.slice(0,Math.max(0,Math.ceil(lc/4)));return dc.concat(fresh.map(mkCtx)).slice(0,lc);}
-  if(which==='pend'){var db=dueOf2('b',ws).map(mkRev).filter(Boolean),nb=newPend(Math.max(0,T.pend-vsOf(d,'b').n),ws).map(mkPend);return db.concat(nb);}
-  if(which==='all')return sessionItems('weak').concat(sessionItems('master'),sessionItems('pair'),sessionItems('ctx'),sessionItems('pend'));
-  return out;}
+  if(which==='rev')return revItems(null);
+  if(which==='master'){var nl=Math.max(0,T.newMaster-vsOf(d,'m').n),nm=newMaster(nl,ws).map(mkMaster);if(S.cd.shuffle)nm=shuffle(nm);return nm;}
+  if(which==='pair')return newPairs(Math.max(0,T.pair-vsOf(d,'p').n)).map(function(o){return mkPair(o.x,o.li);});
+  if(which==='ctx'){var lc=Math.max(0,T.ctxN-vsOf(d,'r').n);return (S.ctx||[]).filter(function(c){var k=String(c.word).toLowerCase();return !srsGet('r',k)&&!ws[k];}).sort(function(a,b){return (/^A/.test(b.priority_tier||'')?1:0)-(/^A/.test(a.priority_tier||'')?1:0)||(b.paper_frequency||0)-(a.paper_frequency||0);}).slice(0,lc).map(mkCtx);}
+  if(which==='pend')return newPend(Math.max(0,T.pend-vsOf(d,'b').n),ws).map(mkPend);
+  if(which==='all')return sessionItems('master').concat(sessionItems('pair'),sessionItems('ctx'),sessionItems('pend'),sessionItems('rev'),sessionItems('weak'));
+  return [];}
 function cdRun(list,label){
   if(!list||!list.length){toast('Nothing to study here right now.');return;}
   S.cd={stage:'run',label:label||'Study',list:list,i:0,res:{},pick:{},typed:{},flip:false,draft:{},shuffle:S.cd.shuffle,size:S.cd.size};
@@ -1639,7 +1638,7 @@ function cdGrade(g){
     vsBump(w&&isMW(w)?'mw':'w',g,false);
   }else{
     var base=srsGet(x.st,x.key),rec=srsNext(base,g);srsPut(x.st,x.key,rec);
-    vsBump(x.kind==='review'?({m:'m',b:'b',r:'r'}[x.st]||'v'):{master:'m',bank:'b',pair:'p',formula:'f',ctx:'r'}[x.kind],g,!!x.isNew&&!base);
+    vsBump(x.repeat?'rv':(x.kind==='review'?({m:'m',b:'b',r:'r'}[x.st]||'v'):{master:'m',bank:'b',pair:'p',formula:'f',ctx:'r'}[x.kind]),g,!!x.isNew&&!base);
     if(false){(x.pair||[x.w]).forEach(function(w){addWord(w,meanOf(w)||(x.pair?'':x.m)||'',x.pair?x.pair.filter(function(y){return y!==w;}).join(', '):'',hookFor(w),x.src||'');});}
     if(x.kind==='master'||x.kind==='bank'||x.kind==='pair'){var mk={master:'masterpos',bank:'vocabpos',pair:'pairpos'}[x.kind],o=Object.assign({},S.meta[mk]||{});if(x.li!=null&&x.li+1>(parseInt(o.a,10)||0)){o.a=x.li+1;S.meta[mk]=o;save('meta',mk,o);}}
   }
@@ -1647,6 +1646,17 @@ function cdGrade(g){
   cdGo(i+1);
 }
 
+
+function firstSight(){var rows=[['m','Master list',(S.master||[]).length],['p','Synonym pairs',(S.pairs||[]).length],['r','Words in context',(S.ctx||[]).length],['b','Pending',null]];
+  return rows.map(function(z){var L=srsAll(z[0]),o={st:z[0],name:z[1],total:z[2],studied:L.length,fk:0,fp:0,fx:0,nr:0,np:0,nx:0};
+    L.forEach(function(e){var r=e.r,f=r.fg||((r.r||0)+(r.p||0)+(r.x||0)<=1?srsCat(r):((r.x||0)>0?'x':((r.p||0)>0?'p':'r')));if(f==='k')f='r';o['f'+(f==='r'?'k':f)]++;var c=srsCat(r);o['n'+c]++;});return o;});}
+function firstSightCard(){var c=el('div',{class:'card'},el('h2',{text:'First-sight results'}),el('p',{class:'note',style:'margin:0',text:'How you did the first time you saw each item, and where it stands now. Known = Mastered; Partial comes back in 5 days; Missed in 3 days.'}));
+  firstSight().forEach(function(o){if(!o.studied&&o.st==='b')return;var pk=o.studied?Math.round(o.fk/o.studied*100):0;
+    c.append(el('div',{class:'item'},el('div',{class:'head'},el('span',{class:'title',text:o.name}),el('span',{class:'chip',text:o.studied+(o.total?' of '+o.total:'')+' studied'})),
+      o.studied?el('div',{class:'bar good'},el('i',{style:'width:'+Math.max(2,pk)+'%'})):null,
+      el('span',{class:'small',text:'First sight: known '+o.fk+(o.studied?' ('+pk+'%)':'')+' \\u00b7 partial '+o.fp+' \\u00b7 missed '+o.fx}),
+      el('span',{class:'note',text:'Now: mastered '+o.nr+' \\u00b7 partial '+o.np+' \\u00b7 missed '+o.nx+(o.total?' \\u00b7 not started '+Math.max(0,o.total-o.studied):'')})));});
+  return c;}
 /* ---------- Study screen (Vocabulary > Study) ---------- */
 function tileRow(list){var g=el('div',{class:'tiles'});list.forEach(function(t){g.append(el('div',null,el('div',{class:'n',text:String(t[1])}),el('div',{class:'t',text:t[0]})));});return g;}
 function vocabStatsCard(title){var c=vocabCounts();
@@ -1654,15 +1664,15 @@ function vocabStatsCard(title){var c=vocabCounts();
     el('p',{class:'note',style:'margin:0',text:'Each answer puts a word or pair in one category: Knew it = Mastered (next check in 3 weeks), Partly = Partial (back in 5 days), Didn\u2019t know = Missed (back in 3 days). Earlier weak words are your GregMat list, kept separate.'}));}
 function streamRows(){
   var T=targetsFor(),d=dToday(),ws=weakSet(),fin=T.f===0;
-  var mwDue=dueMasterWeak().length,mDue=dueOf('m',true,ws).length+mwDue,mNew=newMaster(1e9,ws).length,mDone=vsOf(d,'m').a+vsOf(d,'mw').a,mAvail=mDue+Math.min(mNew,Math.max(0,T.newMaster-vsOf(d,'m').n));
-  var pDone=vsOf(d,'p').a,pAvail=sessionItems('pair').length,xDone=vsOf(d,'r').a,xAvail=sessionItems('ctx').length;
-  var wDone=vsOf(d,'w').a,wDue=todayWeak().length,bDone=vsOf(d,'b').n,bNew=newPend(1e9,ws).length;
+  var mN=vsOf(d,'m').n,mNew=newMaster(1e9,ws).length,pN=vsOf(d,'p').n,pNew=newPairs(1e9).length,xN=vsOf(d,'r').n,xNew=(S.ctx||[]).filter(function(c){var k=String(c.word).toLowerCase();return !srsGet('r',k)&&!ws[k];}).length;
+  var wDone=vsOf(d,'w').a,wDue=todayWeak().length,bDone=vsOf(d,'b').n,bNew=newPend(1e9,ws).length,rv=revItems(null),rvDone=vsOf(d,'rv').a,rvX=rv.filter(function(c){return c.cat==='x';}).length;
   return [
-    {k:'vm',name:'Master vocabulary',sub:mDue+' due again (missed 3 days ago or partial 5 days ago) \u00b7 '+mNew+' of '+(S.master||[]).length+' not started'+(fin?' \u00b7 final days: due words only':''),p:mDone,g:Math.min(T.master,mDone+mAvail),target:T.master,which:'master'},
-    {k:'vp',name:'GRE synonym pairs',sub:(fin?'':Math.min(T.pair,vsOf(d,'p').n+newPairs(1e9).length)+' new a day')+' \u00b7 '+duePairs().length+' due again (missed 3 days ago or partial 5 days ago), shown first \u00b7 mastered pairs stay away for 3 weeks',p:pDone,g:pDone+pAvail,target:(fin?T.pair:Math.min(T.pair,vsOf(d,'p').n+newPairs(1e9).length)+duePairs().length+(pDone-vsOf(d,'p').n)),which:'pair'},
-    {k:'vx',name:'Words in context',sub:'Meaning in context and general meaning \u00b7 '+dueOf('r',true,ws).length+' due',p:xDone,g:Math.min(T.ctxN,xDone+xAvail),target:T.ctxN,which:'ctx'},
-    {k:'vw',name:'Earlier weak words (GregMat)',sub:'Your earlier weak list only, most-missed first. Misses from the app lists are in Vocabulary > Weak words > Missed / Partial',p:wDone,g:wDone+wDue,target:wDone+wDue,which:'weak'},
-    {k:'vn',name:'Pending vocabulary',sub:bNew+' still pending'+(fin?' \u00b7 paused in the final days':''),p:bDone,g:Math.min(T.pend,bDone+bNew),target:T.pend,which:'pend',paused:T.pend===0}];}
+    {k:'vm',name:'Master vocabulary',sub:'New words only \u00b7 '+mNew+' of '+(S.master||[]).length+' not started'+(fin?' \u00b7 paused in the final days':''),p:mN,g:Math.min(T.newMaster,mN+mNew),target:T.newMaster,which:'master',paused:T.newMaster===0},
+    {k:'vp',name:'GRE synonym pairs',sub:'New pairs only \u00b7 '+pNew+' of '+(S.pairs||[]).length+' not started \u00b7 partner, both meanings and the shared meaning',p:pN,g:Math.min(T.pair,pN+pNew),target:T.pair,which:'pair'},
+    {k:'vx',name:'Words in context',sub:'New words only \u00b7 meaning in context and general meaning',p:xN,g:Math.min(T.ctxN,xN+xNew),target:T.ctxN,which:'ctx'},
+    {k:'vr',name:'Missed & partial revision',sub:rvX+' missed (3 days) and '+(rv.length-rvX)+' partial (5 days) due across master, pairs, context and pending; missed first',p:rvDone,g:rvDone+rv.length,target:rvDone+rv.length,which:'rev'},
+    {k:'vw',name:'Earlier weak words (GregMat)',sub:'Your earlier weak list only, most-missed first',p:wDone,g:wDone+wDue,target:wDone+wDue,which:'weak'},
+    {k:'vn',name:'Pending vocabulary',sub:'New words only \u00b7 '+bNew+' still pending'+(fin?' \u00b7 paused in the final days':''),p:bDone,g:Math.min(T.pend,bDone+bNew),target:T.pend,which:'pend',paused:T.pend===0}];}
 function renderStudyHome(box){
   var T=targetsFor(),fin=T.f===0,rows=streamRows();
   var c=el('div',{class:'card'},el('div',{class:'row',style:'justify-content:space-between;align-items:center'},el('h2',{text:'Today’s vocabulary'}),el('span',{class:'chip',text:'Day '+Math.max(1,dayNo())+' · '+phaseOf(dayNo())})));
@@ -1678,7 +1688,7 @@ function renderStudyHome(box){
   var sh=el('input',{type:'checkbox',style:'width:auto',checked:S.cd.shuffle?true:null,onchange:function(){S.cd.shuffle=this.checked;}});
   c.append(el('label',{style:'flex-direction:row;align-items:center;gap:8px'},sh,'Shuffle the master words'),
     el('p',{class:'note',style:'margin:0',text:'Targets: '+T.master+' master (due first, then new) · '+T.pair+' pairs · '+T.ctxN+' words in context · all due weak words · '+T.pend+' pending. Confusing words: Vocabulary > Confusion. Change targets in 30-Day > Settings.'}));
-  box.append(c,vocabStatsCard());
+  box.append(c,firstSightCard(),vocabStatsCard());
   box.append(el('div',{class:'card'},el('h2',{text:'Weak words only'}),el('p',{class:'muted small',style:'margin:0',text:'A miss brings a word back tomorrow. Right answers space it out to 3, then 7 days; three in a row and it is mastered.'}),weakButtons()));
   box.append(el('div',{class:'card'},el('h2',{text:'How recall works'}),el('p',{class:'small',style:'margin:0',text:'Each card shows the word only. Say or type the meaning, then reveal and grade yourself honestly: Didn’t know, Partly, or Knew it. Opening a card never counts. Missed words come back tomorrow and join your weak words; correct ones come back after 2, 4, 8 and 16 days. "Already knew it" appears only after a correct recall of a new word.'})));
 }
@@ -1686,7 +1696,7 @@ function cdHeader(c,i,x){
   var lbl={weak:'Earlier weak word',master:'Master list \u00b7 new',bank:'Pending \u00b7 new',pair:'Synonym pair \u00b7 new',formula:'Formula / rule',ctx:'Word in context \u00b7 new',review:'Due for revision'}[x.kind]||'';
   var rec=(x.kind==='weak')?null:(x.st?srsGet(x.st,x.key):null),why='';
   if(x.kind==='weak'){var wd=S.words.filter(function(y){return y.id===x.rev;})[0];if(wd&&wd.misses)why='Missed '+wd.misses+'\u00d7 before';}
-  else if(rec&&!c.res[i]){why='Repeat \u00b7 '+({x:'missed',p:'partial',r:'mastered check'}[srsCat(rec)])+' from '+nice(rec.last);lbl={pair:'Synonym pair',master:'Master list',bank:'Pending',ctx:'Word in context',formula:'Formula / rule',review:'Due for revision'}[x.kind]||lbl;}
+  else if(x.repeat||(rec&&!c.res[i])){if(rec&&!c.res[i])why='Repeat \u00b7 '+({x:'missed',p:'partial',r:'mastered check'}[srsCat(rec)])+' from '+nice(rec.last);else why='Repeat';lbl={pair:'Synonym pair',master:'Master list',bank:'Pending',ctx:'Word in context',formula:'Formula / rule',review:'Due for revision'}[x.kind]||lbl;}
   return el('div',{class:'row',style:'justify-content:space-between;align-items:center'},el('span',{class:'muted small',text:c.label+' · '+(i+1)+' of '+c.list.length}),
     el('span',null,why?el('span',{class:'chip warn',text:why}):null,' ',el('span',{class:'chip '+(why?'':'good'),text:lbl}),' ',el('button',{class:'btn small ghost',type:'button',onclick:function(){S.cd={stage:'setup',size:c.size,shuffle:c.shuffle};renderCards();}},'Stop')));}
 function renderCards(){
@@ -2304,7 +2314,7 @@ function renderToday(){
     el('div',{class:'row',style:'align-items:center'},el('span',{class:'big',text:pc+'%'}),el('span',{class:'muted small',text:cnt.filter(function(a){return a.done;}).length+' of '+cnt.length+' activities complete'})),el('div',{class:'bar '+(pc>=100?'good':'')},el('i',{style:'width:'+Math.max(2,pc)+'%'})));
   if(nxt)hc.append(el('button',{class:'btn big',type:'button',onclick:nxt.go},'Next: '+nxt.t+' ('+nxt.left+' left)'));else hc.append(el('div',{class:'tip',text:'Everything on today\u2019s plan is complete.'}));
   body.append(hc);
-  var groups=[['A. Vocabulary',['vm','vp','vx','vc','vw','vn']],['B. Quant',['f','qc','y']],['C. Verbal',['x']],['D. Mistake review',['r']]];
+  var groups=[['A. Vocabulary',['vm','vp','vx','vc','vr','vw','vn']],['B. Quant',['f','qc','y']],['C. Verbal',['x']],['D. Mistake review',['r']]];
   groups.forEach(function(gp){var card=el('div',{class:'card'},el('h2',{text:gp[0]})),acts=el('div',{class:'acts'});
     gp[1].forEach(function(k){var a=A.filter(function(x){return x.k===k;})[0];if(!a)return;var pcA=a.g?Math.min(100,Math.round(a.p/a.g*100)):100,u=a.unit||'';
       var status=a.paused?'Paused':(a.done?(a.g===0?'Nothing due':'Complete'):(a.p>0?'In progress':'Not started'));
@@ -2392,7 +2402,7 @@ function renderDash(){
   var tr=0,tx=0;Object.keys(dd.vs||{}).forEach(function(k){var o=(dd.vs||{})[k];if(o&&typeof o==='object'){tr+=o.r||0;tx+=o.x||0;}});
   var rows=streamRows(),va=el('div',{class:'card'},el('h2',{text:'A. Vocabulary'}));
   rows.forEach(function(r){va.append(bar(r.name,r.p,Math.max(1,r.g),r.p>=r.g?'good':'',r.p+' / '+r.g));});
-  va.append(tileRow([['Recalled correctly today',tr],['Missed today',tx],['Weak words due',c.dueWeak],['Learned today',c.learned],['Mastered',c.mastered],['Pending',c.pending]]));
+  va.append(firstSightCard());va.append(tileRow([['Recalled correctly today',tr],['Missed today',tx],['Weak words due',c.dueWeak],['Learned today',c.learned],['Mastered',c.mastered],['Pending',c.pending]]));
   box.append(va);
   // B verbal
   var vb=el('div',{class:'card'},el('h2',{text:'B. Verbal'})),tT={tc:0,se:0},bt={};
