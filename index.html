@@ -1560,7 +1560,7 @@ function seFor(li){return (S.se||[]).filter(function(x){return x.pair_index===li
 function refNice(r){return String(r||'').replace(/1\s*\(\s*\(?\s*(\d+)\)\s*/g,'Paper $1 ').trim();}
 
 /* ---------- streams ---------- */
-function newMaster(n,ws){var L=S.master||[],out=[];for(var i=0;i<L.length&&out.length<n;i++){if(!seenWord(L[i].w,ws))out.push({x:L[i],li:i});}return out;}
+function newMaster(n,ws){var L=S.master||[],out=[];for(var i=0;i<L.length&&out.length<n;i++){if(!srsGet('m',String(L[i].w).toLowerCase()))out.push({x:L[i],li:i});}return out;}
 function newPend(n,ws){var L=deckWords(),mm=masterMap(),out=[];for(var i=0;i<L.length&&out.length<n;i++){var w=String(L[i].w).toLowerCase();if(!mm.has(w)&&!seenWord(w,ws))out.push({x:L[i],li:i});}return out;}
 function newPairs(n){var L=S.pairs||[],out=[];for(var i=0;i<L.length&&out.length<n;i++){if(!srsGet('p',pairKey(L[i])))out.push({x:L[i],li:i});}return out;}
 function dueOf(st,skipWeak,ws){var t=today(),out=[],es=skipWeak?earlierSet():{};srsAll(st).forEach(function(o){var r=o.r;if(!r||r.kn)return;var d=effDue(r);if(!d||d>t)return;if(skipWeak&&es[o.k])return;out.push({st:st,k:o.k,r:Object.assign({},r,{due:d})});});return out;}
@@ -1654,8 +1654,8 @@ function firstSightCard(){var c=el('div',{class:'card'},el('h2',{text:'First-sig
   firstSight().forEach(function(o){if(!o.studied&&o.st==='b')return;var pk=o.studied?Math.round(o.fk/o.studied*100):0;
     c.append(el('div',{class:'item'},el('div',{class:'head'},el('span',{class:'title',text:o.name}),el('span',{class:'chip',text:o.studied+(o.total?' of '+o.total:'')+' studied'})),
       o.studied?el('div',{class:'bar good'},el('i',{style:'width:'+Math.max(2,pk)+'%'})):null,
-      el('span',{class:'small',text:'First sight: known '+o.fk+(o.studied?' ('+pk+'%)':'')+' \\u00b7 partial '+o.fp+' \\u00b7 missed '+o.fx}),
-      el('span',{class:'note',text:'Now: mastered '+o.nr+' \\u00b7 partial '+o.np+' \\u00b7 missed '+o.nx+(o.total?' \\u00b7 not started '+Math.max(0,o.total-o.studied):'')})));});
+      el('span',{class:'small',text:'First sight: known '+o.fk+(o.studied?' ('+pk+'%)':'')+' \u00b7 partial '+o.fp+' \u00b7 missed '+o.fx}),
+      el('span',{class:'note',text:'Now: mastered '+o.nr+' \u00b7 partial '+o.np+' \u00b7 missed '+o.nx+(o.total?' \u00b7 not started '+Math.max(0,o.total-o.studied):'')})));});
   return c;}
 /* ---------- Study screen (Vocabulary > Study) ---------- */
 function tileRow(list){var g=el('div',{class:'tiles'});list.forEach(function(t){g.append(el('div',null,el('div',{class:'n',text:String(t[1])}),el('div',{class:'t',text:t[0]})));});return g;}
