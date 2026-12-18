@@ -1542,7 +1542,7 @@ function srsNext(base,g){var r=Object.assign({lv:0,r:0,p:0,x:0,first:today()},ba
   else{r.lv=0;r.x++;}
   if(!base)r.fg=g;r.last=t;r.g=g;r.due=effDue(r);return r;}
 function srsCat(r){if(!r)return null;if(r.kn)return 'r';var g=r.g;if(!g)g=(r.lv||0)>=1?'r':((r.x||0)>0&&!(r.p||0)?'x':((r.p||0)>0&&!(r.x||0)?'p':'x'));return g==='k'?'r':g;}
-var CAT_DAYS={x:3,p:5};
+var CAT_DAYS={x:3,p:5},RV_CAP=30;
 function effDue(r){if(!r||r.kn)return '';var c=srsCat(r),last=r.last||r.first||today();if(c==='x'||c==='p')return addDays(last,CAT_DAYS[c]);var n=Math.max(1,r.r||1);return addDays(last,n<=1?21:(n===2?45:90));}
 function srsMastered(r){return !!r&&srsCat(r)==='r';}
 function srsAll(st){var out=[];Object.keys(S.srs).forEach(function(id){if(id.indexOf(st+'_')!==0)return;var it=(S.srs[id]||{}).items||{};Object.keys(it).forEach(function(k){out.push({k:k,r:it[k]});});});return out;}
@@ -1613,7 +1613,7 @@ function revItems(only){var L=S.pairs||[],idx=mapOf('pk',L,function(x){return pa
 function sessionItems(which){
   var T=targetsFor(),d=dToday(),ws=weakSet();
   if(which==='weak')return todayWeak().map(mkWeak);
-  if(which==='rev')return revItems(null);
+  if(which==='rev')return revItems(null).slice(0,Math.max(0,RV_CAP-vsOf(d,'rv').a));
   if(which==='master'){var nl=Math.max(0,T.newMaster-vsOf(d,'m').n),nm=newMaster(nl,ws).map(mkMaster);if(S.cd.shuffle)nm=shuffle(nm);return nm;}
   if(which==='pair')return newPairs(Math.max(0,T.pair-vsOf(d,'p').n)).map(function(o){return mkPair(o.x,o.li);});
   if(which==='ctx'){var lc=Math.max(0,T.ctxN-vsOf(d,'r').n);return (S.ctx||[]).filter(function(c){var k=String(c.word).toLowerCase();return !srsGet('r',k)&&!ws[k];}).sort(function(a,b){return (/^A/.test(b.priority_tier||'')?1:0)-(/^A/.test(a.priority_tier||'')?1:0)||(b.paper_frequency||0)-(a.paper_frequency||0);}).slice(0,lc).map(mkCtx);}
@@ -1665,12 +1665,12 @@ function vocabStatsCard(title){var c=vocabCounts();
 function streamRows(){
   var T=targetsFor(),d=dToday(),ws=weakSet(),fin=T.f===0;
   var mN=vsOf(d,'m').n,mNew=newMaster(1e9,ws).length,pN=vsOf(d,'p').n,pNew=newPairs(1e9).length,xN=vsOf(d,'r').n,xNew=(S.ctx||[]).filter(function(c){var k=String(c.word).toLowerCase();return !srsGet('r',k)&&!ws[k];}).length;
-  var wDone=vsOf(d,'w').a,wDue=todayWeak().length,bDone=vsOf(d,'b').n,bNew=newPend(1e9,ws).length,rv=revItems(null),rvDone=vsOf(d,'rv').a,rvX=rv.filter(function(c){return c.cat==='x';}).length;
+  var wDone=vsOf(d,'w').a,wDue=todayWeak().length,bDone=vsOf(d,'b').n,bNew=newPend(1e9,ws).length,rv=revItems(null),rvO=vsOf(d,'rv'),rvDone=rvO.a,rvX=rv.filter(function(c){return c.cat==='x';}).length;
   return [
     {k:'vm',name:'Master vocabulary',sub:'New words only \u00b7 '+mNew+' of '+(S.master||[]).length+' not started'+(fin?' \u00b7 paused in the final days':''),p:mN,g:Math.min(T.newMaster,mN+mNew),target:T.newMaster,which:'master',paused:T.newMaster===0},
     {k:'vp',name:'GRE synonym pairs',sub:'New pairs only \u00b7 '+pNew+' of '+(S.pairs||[]).length+' not started \u00b7 partner, both meanings and the shared meaning',p:pN,g:Math.min(T.pair,pN+pNew),target:T.pair,which:'pair'},
     {k:'vx',name:'Words in context',sub:'New words only \u00b7 meaning in context and general meaning',p:xN,g:Math.min(T.ctxN,xN+xNew),target:T.ctxN,which:'ctx'},
-    {k:'vr',name:'Missed & partial revision',sub:rvX+' missed (3 days) and '+(rv.length-rvX)+' partial (5 days) due across master, pairs, context and pending; missed first',p:rvDone,g:rvDone+rv.length,target:rvDone+rv.length,which:'rev'},
+    {k:'vr',name:'Missed & partial revision',sub:'30 a day, missed first \u00b7 '+rvX+' missed and '+(rv.length-rvX)+' partial waiting'+(rvDone?' \u00b7 today: '+(rvO.r||0)+' moved to Mastered, '+(rvO.p||0)+' back in 5 days, '+(rvO.x||0)+' back in 3 days':''),p:rvDone,g:Math.min(RV_CAP,rvDone+rv.length),target:Math.min(RV_CAP,rvDone+rv.length),which:'rev'},
     {k:'vw',name:'Earlier weak words (GregMat)',sub:'Your earlier weak list only, most-missed first',p:wDone,g:wDone+wDue,target:wDone+wDue,which:'weak'},
     {k:'vn',name:'Pending vocabulary',sub:'New words only \u00b7 '+bNew+' still pending'+(fin?' \u00b7 paused in the final days':''),p:bDone,g:Math.min(T.pend,bDone+bNew),target:T.pend,which:'pend',paused:T.pend===0}];}
 function renderStudyHome(box){
