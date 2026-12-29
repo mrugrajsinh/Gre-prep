@@ -1654,12 +1654,12 @@ function cdGrade(g){
 function firstSight(){var rows=[['m','Master list',(S.master||[]).length],['p','Synonym pairs',(S.pairs||[]).length],['r','Words in context',(S.ctx||[]).length],['b','Pending',null]];
   return rows.map(function(z){var L=srsAll(z[0]),o={st:z[0],name:z[1],total:z[2],studied:L.length,fk:0,fp:0,fx:0,nr:0,np:0,nx:0};
     L.forEach(function(e){var r=e.r,f=r.fg||((r.r||0)+(r.p||0)+(r.x||0)<=1?srsCat(r):((r.x||0)>0?'x':((r.p||0)>0?'p':'r')));if(f==='k')f='r';o['f'+(f==='r'?'k':f)]++;var c=srsCat(r);o['n'+c]++;});return o;});}
-function firstSightCard(){var c=el('div',{class:'card'},el('h2',{text:'First-sight results'}),el('p',{class:'note',style:'margin:0',text:'How you did the first time you saw each item, and where it stands now. Known = Mastered; Partial comes back in 5 days; Missed in 3 days.'}));
-  firstSight().forEach(function(o){if(!o.studied&&o.st==='b')return;var pk=o.studied?Math.round(o.fk/o.studied*100):0;
+function firstSightCard(){var c=el('div',{class:'card'},el('h2',{text:'First-sight results'}),el('p',{class:'note',style:'margin:0',text:'Known now goes up every time you mark a word Knew it (in revision, the re-check or GregMat weak words). Partial comes back in 5 days; Missed in 3 days. First sight is how you did the very first time and never changes.'}));
+  firstSight().forEach(function(o){if(!o.studied&&o.st==='b')return;var pk=o.studied?Math.round(o.fk/o.studied*100):0;var nk=o.studied?Math.round(o.nr/o.studied*100):0;
     c.append(el('div',{class:'item'},el('div',{class:'head'},el('span',{class:'title',text:o.name}),el('span',{class:'chip',text:o.studied+(o.total?' of '+o.total:'')+' studied'})),
-      o.studied?el('div',{class:'bar good'},el('i',{style:'width:'+Math.max(2,pk)+'%'})):null,
-      el('span',{class:'small',text:'First sight: known '+o.fk+(o.studied?' ('+pk+'%)':'')+' \u00b7 partial '+o.fp+' \u00b7 missed '+o.fx}),
-      el('span',{class:'note',text:'Now: mastered '+o.nr+' \u00b7 partial '+o.np+' \u00b7 missed '+o.nx+(o.total?' \u00b7 not started '+Math.max(0,o.total-o.studied):'')})));});
+      o.studied?el('div',{class:'bar good'},el('i',{style:'width:'+Math.max(2,nk)+'%'})):null,
+      el('span',{class:'small',style:'font-weight:600',text:'Known now: '+o.nr+(o.studied?' ('+nk+'%)':'')+' \u00b7 partial '+o.np+' \u00b7 missed '+o.nx+(o.total?' \u00b7 not started '+Math.max(0,o.total-o.studied):'')}),
+      el('span',{class:'note',text:'First sight (fixed, never changes): known '+o.fk+(o.studied?' ('+pk+'%)':'')+' \u00b7 partial '+o.fp+' \u00b7 missed '+o.fx})));});
   return c;}
 /* ---------- Study screen (Vocabulary > Study) ---------- */
 function tileRow(list){var g=el('div',{class:'tiles'});list.forEach(function(t){g.append(el('div',null,el('div',{class:'n',text:String(t[1])}),el('div',{class:'t',text:t[0]})));});return g;}
